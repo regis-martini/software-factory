@@ -1,0 +1,105 @@
+# Software Factory pipeline — declarative stage DAG (Skillflow-style).
+# The runner (factory/runner.py) executes these stages in order; gates may
+# pause for a human or loop back. See docs/FACTORY.md for rationale.
+pipeline:
+  name: software-factory
+  version: 1
+  target_branch: main
+stages:
+  - name: intake
+    agent: spec-analyst
+    mode: primary
+    inputs: spec
+    outputs: requirements.md
+    description: Normalise spec/ticket; extract requirements and acceptance criteria.
+  - name: analysis
+    agent: spec-analyst
+    mode: primary
+    inputs: requirements.md
+    outputs: analysis.md
+    description: Ambiguities, missing info, domain/regulatory constraints.
+    gate:
+      type: ambiguity
+      on_blocked: human_gate
+      note: Ambiguous requirement -> stop at human gate with written question. Do not guess.
+  - name: design
+    agent: designer
+    mode: primary
+    inputs: analysis.md
+    outputs: design.md
+    description: Architecture, data model, API contract, ADR-style decisions and trade-offs.
+    gate:
+      type: human_design
+      mandatory_when: architectural
+      note: Optional for low-risk tickets, mandatory for architectural changes.
+  - name: plan
+    agent: planner
+    mode: primary
+    inputs: design.md
+    outputs: plan.md
+    description: Atomic ordered tasks with dependencies and testable outcomes.
+  - name: implementation
+    agent: coder
+    mode: primary
+    inputs: plan.md
+    outputs: platform/
+    description: Execute tasks in platform/, committing per task. Test-engineer writes tests from ACs alongside.
+    retry:
+      max_retries: 3
+      on_exhausted: failure_triage
+  - name: verification
+    agent: quality-gatekeeper
+    mode: subagent
+    inputs: platform/
+    outputs: quality-gate.json
+    description: Tests, static analysis, types, acceptance checks, float-money, diff-size/allowlist.
+    gate:
+      type: quality
+      fail_if:
+        - tests_fail
+        - coverage_below_threshold
+        - acceptance_criteria_unmet
+        - lint_or_type_errors
+        - float_money_found
+      on_fail: retry_implementation
+      max_retries: 3
+  - name: review
+    agent: reviewer
+    mode: subagent
+    inputs: diff
+    outputs: review.md
+    description: Read-only correctness/security/regression/missing-test review (second model if budget allows).
+    gate:
+      type: review
+      fail_on_severity: high
+      on_fail: retry_implementation
+      max_retries: 3
+  - name: human_gate
+    agent: human
+    mode: gate
+    inputs: gate-packet.md
+    outputs: human-decision.json
+    description: Mandatory pre-merge human decision on diff + gate reports + reviewer notes + trail.
+    gate:
+      type: human_pre_merge
+      mandatory: true
+      decisions: approve, reject, request-changes
+  - name: merge
+    agent: traceability-recorder
+    mode: subagent
+    inputs: human-decision.json
+    outputs: audit.jsonl
+    description: Merge to target branch; append final trace record with attribution and model/cost metadata.
+failure_policies:
+  ambiguous_requirement: pause_at_human_gate_with_question
+  repeated_test_failure: loop_coder_test_engineer_then_failure_triage
+  agent_off_track: halt_record_violation_require_human
+  budget_exceeded: hard_stop
+  quality_gate_failure: retry_with_failure_report_then_escalate
+human_gates:
+  design:
+    mandatory_when: architectural
+    evidence: design.md, analysis.md
+  pre_merge:
+    mandatory: true
+    evidence: gate-packet.md, quality-gate.json, review.md, diff, trail

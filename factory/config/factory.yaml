@@ -1,0 +1,26 @@
+# Factory configuration. Secrets come from environment variables only (see .env.example).
+budgets:
+  max_cost_usd: 25.0
+  max_tokens: 400000
+  est_cost_per_1k_tokens_usd: 0.0
+quality_gates:
+  min_coverage_percent: 80
+  max_changed_files: 50
+  max_diff_lines: 2000
+  # Platform commands are set by the first real platform build; empty = SKIP until then.
+  test_command: ""
+  lint_command: ""
+  typecheck_command: ""
+models:
+  # Local-first: Ollama on this machine (no cloud account/API key). Requires:
+  #   ollama serve && ollama pull qwen2.5-coder:14b
+  # Swap for a smaller/faster local model (e.g. ollama/qwen3.5:4b) or a cloud
+  # model (e.g. anthropic/...) by editing this line, the agents' `model:`
+  # frontmatter, or the FACTORY_MODEL env var (runner passes it to opencode run).
+  default: ollama/qwen2.5-coder:14b
+  reviewer_second_model: ""
+  # Override per environment: FACTORY_MODEL, FACTORY_REVIEWER_MODEL
+context:
+  retrieve_limit: 8
+retry:
+  max_retries: 3

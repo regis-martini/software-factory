@@ -1,0 +1,101 @@
+import json, shutil, subprocess, sys, tempfile, unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "factory"))
+from miniyaml import parse as yaml_parse          # noqa: E402
+import trail as trail_mod                          # noqa: E402
+import quality_gates                              # noqa: E402
+
+def run_cli(*args):
+    return subprocess.run([sys.executable, str(ROOT / "factory" / "runner.py"), *args],
+                          cwd=ROOT, capture_output=True, text=True, timeout=300)
+
+class TestFactory(unittest.TestCase):
+    def test_pipeline_yaml_stages(self):
+        doc = yaml_parse((ROOT / "factory" / "pipeline.yaml").read_text())
+        names = [s["name"] for s in doc["stages"]]
+        self.assertEqual(names, ["intake", "analysis", "design", "plan", "implementation",
+                                 "verification", "review", "human_gate", "merge"])
+        self.assertEqual({s["name"]: s.get("agent") for s in doc["stages"]}["reviewer"] if False else doc["stages"][6]["agent"], "reviewer")
+        self.assertIn("failure_policies", doc)
+
+    def test_agents_frontmatter_and_readonly(self):
+        agents = {
+            "spec-analyst": "primary", "designer": "primary", "planner": "primary",
+            "coder": "primary", "test-engineer": "primary", "reviewer": "subagent",
+            "quality-gatekeeper": "subagent", "traceability-recorder": "subagent",
+            "failure-triage": "subagent"}
+        for name, mode in agents.items():
+            txt = (ROOT / ".opencode" / "agents" / f"{name}.md").read_text()
+            self.assertIn("description:", txt, name)
+            self.assertIn(f"mode: {mode}", txt, name)
+            self.assertRegex(txt, r"model: \S+/\S+", name)
+            self.assertIn("permissions:", txt, name)
+        rev = (ROOT / ".opencode" / "agents" / "reviewer.md").read_text()
+        self.assertIn('resource: "*"\n    effect: deny', rev)  # broad deny incl. edit
+        self.assertNotIn('resource: "platform/**"\n    effect: allow', rev)
+        self.assertTrue((ROOT / "platform").exists())
+        code = [p for p in (ROOT / "platform").rglob("*") if p.is_file() and p.name != ".gitkeep"]
+        self.assertEqual(code, [], "platform/ must be empty at Step 1")
+
+    def test_hash_chain_and_tamper(self):
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            trail_mod.append_record("audit", {"run_id": "r1", "action": "x"}, td)
+            trail_mod.append_record("audit", {"run_id": "r1", "action": "y"}, td)
+            ok, _ = trail_mod.verify_chain("audit", td)
+            self.assertTrue(ok)
+            p = td / "audit.jsonl"
+            p.write_text(p.read_text().replace('"x"', '"z"'))
+            ok, _ = trail_mod.verify_chain("audit", td)
+            self.assertFalse(ok)
+
+    def test_float_money_gate(self):
+        with tempfile.TemporaryDirectory() as td:
+            plat = Path(td) / "platform"; plat.mkdir()
+            (plat / "bad.py").write_text("premium_cents = 12.50\n")
+            res = quality_gates.evaluate(ROOT, None, platform=plat)
+            ch = {c["check"]: c["status"] for c in res["checks"]}
+            self.assertEqual(ch["float_money"], "FAIL")
+            self.assertFalse(res["passed"])
+
+    def test_dry_run_pauses_and_resumes(self):
+        rid = "test-trivial-run"
+        shutil.rmtree(ROOT / "trail" / "runs" / rid, ignore_errors=True)
+        try:
+            r = run_cli("run", "--spec", "examples/trivial-spec.md", "--dry-run", "--run-id", rid)
+            self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+            run_dir = ROOT / "trail" / "runs" / rid
+            self.assertTrue((run_dir / "gate-packet.md").exists())
+            self.assertTrue((run_dir / "quality-gate.json").exists())
+            state = json.loads((run_dir / "state.json").read_text())
+            self.assertEqual(state["status"], "awaiting_human")
+            self.assertEqual(state["gate"], "pre_merge")
+            r2 = run_cli("run", "--resume", rid, "--human", "approve", "--human-id", "tester")
+            self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+            rows = trail_mod.query(run_id=rid)
+            self.assertTrue(any(x.get("actor") == "tester" for x in rows))
+            self.assertTrue(any(x.get("gate_outcome") == "merged" for x in rows))
+        finally:
+            pass  # keep run artifacts as evidence
+
+    def test_ambiguous_stops_with_question(self):
+        rid = "test-ambiguous-run"
+        shutil.rmtree(ROOT / "trail" / "runs" / rid, ignore_errors=True)
+        r = run_cli("run", "--ticket", "examples/ambiguous-ticket.md", "--dry-run", "--run-id", rid)
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        self.assertIn("PAUSED at human gate (ambiguity)", r.stdout)
+        state = json.loads((ROOT / "trail" / "runs" / rid / "state.json").read_text())
+        self.assertEqual(state["gate"], "ambiguity")
+        self.assertTrue(state["ambiguities"])
+
+    def test_retrieval(self):
+        sys.path.insert(0, str(ROOT / "factory"))
+        from tools.retrieve import retrieve
+        out = retrieve("integer cents rounding premium", ROOT, limit=5)
+        self.assertTrue(out["snippets"])
+        self.assertIn("git_sha", out["context_version"])
+
+if __name__ == "__main__":
+    unittest.main()

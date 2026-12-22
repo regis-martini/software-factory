@@ -1,0 +1,411 @@
+#!/usr/bin/env python3
+"""Software Factory runner.
+
+Orchestration choice (see docs/FACTORY.md): Skillflow-style deterministic YAML DAG
+(factory/pipeline.yaml) executed by this stdlib-only runner, invoking OpenCode
+agents per stage in --live mode, or deterministic stub agents in --dry-run mode.
+Supports pause/resume at human gates, automatic retry on quality-gate failure,
+budget hard-stop, ambiguity stop, worktree isolation flag, and hash-chained trail.
+
+Exit codes: 0 completed/merged · 1 failed · 2 usage/config · 3 paused at human
+gate (resume with --resume) · 4 rejected by human.
+"""
+from __future__ import annotations
+import argparse, json, os, re, shutil, subprocess, sys, time, uuid
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from miniyaml import parse as yaml_parse          # noqa: E402
+from trail import append_record, query as trail_query  # noqa: E402
+from tools.retrieve import retrieve, git_sha       # noqa: E402
+
+STAGES = ["intake", "analysis", "design", "plan", "implementation",
+          "verification", "review", "human_gate", "merge"]
+AMBIG_MARKERS = ["tbd", "todo:", "???", "to be decided", "maybe", "somehow",
+                 "as appropriate", "etc.", "and so on", "unspecified", "??"]
+ARCH_MARKERS = ["architecture", "new service", "database schema", "data model",
+                "api contract", "refactor", "migration", "new module"]
+
+def load_yaml(p: Path):
+    return yaml_parse(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+def slug(s: str) -> str:
+    return re.sub(r"[^a-z0-9-]+", "-", s.lower()).strip("-")[:40] or "run"
+
+def now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+class Run:
+    def __init__(self, run_id: str, mode: str, cfg: dict, pipeline: dict,
+                 risk: str = "normal", worktree: bool = False):
+        self.run_id, self.mode, self.cfg, self.pipeline = run_id, mode, cfg, pipeline
+        self.risk, self.worktree_flag = risk, worktree
+        self.dir = ROOT / "trail" / "runs" / run_id
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.state_path = self.dir / "state.json"
+        self.state = {"run_id": run_id, "mode": mode, "status": "running",
+                      "stage_index": 0, "retries": 0, "cost_usd": 0.0, "tokens": 0,
+                      "started_at": now(), "risk": risk, "history": []}
+
+    def save(self):
+        self.state_path.write_text(json.dumps(self.state, indent=2))
+
+    def audit(self, stage, agent, action, outputs="", gate_outcome="", rationale="", decision=None, actor=None):
+        ctx = self.state.get("context_version", {})
+        rec = {"run_id": self.run_id, "stage": stage, "agent": agent,
+               "actor": actor or agent, "action": action, "inputs": self.state.get("spec_relative", ""),
+               "outputs": outputs, "model": os.environ.get("FACTORY_MODEL", self.cfg.get("models", {}).get("default", "")) if agent != "human" else "human",
+               "provider": (os.environ.get("FACTORY_MODEL", self.cfg.get("models", {}).get("default", "")).split("/")[0] or "opencode") if agent != "human" else "human",
+               "tokens": 0, "cost_usd": 0.0, "timestamp": now(),
+               "gate_outcome": gate_outcome, "context_version": ctx,
+               "parent_session": self.state.get("parent_session", ""), "session": str(uuid.uuid4())}
+        if rationale: rec["rationale"] = rationale
+        append_record("audit", rec)
+        if decision or stage in ("design", "human_gate"):
+            append_record("decision", {**rec, "decision": decision or action,
+                                       "rationale": rationale or gate_outcome})
+        self.state["history"].append({"stage": stage, "agent": agent, "action": action,
+                                      "gate_outcome": gate_outcome, "at": now()})
+        self.save()
+
+    def budget_exceeded(self) -> bool:
+        b = self.cfg.get("budgets", {})
+        return (self.state["cost_usd"] > float(b.get("max_cost_usd", 1e18))
+                or self.state["tokens"] > int(b.get("max_tokens", 10**18)))
+
+    def charge(self, stage_text: str):
+        if self.mode != "live": return
+        toks = max(1, len(stage_text) // 4)
+        per1k = float(self.cfg.get("budgets", {}).get("est_cost_per_1k_tokens_usd", 0) or 0)
+        self.state["tokens"] += toks
+        self.state["cost_usd"] += toks / 1000.0 * per1k
+
+    def call_agent(self, agent: str, prompt: str) -> str:
+        """Live mode: invoke OpenCode CLI. Dry-run: deterministic stub (no model call)."""
+        self.charge(prompt)
+        if self.mode != "live":
+            return f"[dry-run stub:{agent}] no model invoked.\n"
+        exe = shutil.which("opencode")
+        if not exe:
+            raise RuntimeError("opencode CLI not found; use --dry-run or install OpenCode")
+        model = os.environ.get("FACTORY_MODEL") or None
+        cmd = [exe, "run", "--agent", agent]
+        if model: cmd += ["--model", model]
+        cmd += [prompt]
+        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=3600)
+        (self.dir / f"agent-{agent}.log").write_text(r.stdout + "\n---STDERR---\n" + r.stderr)
+        if r.returncode != 0:
+            raise RuntimeError(f"agent {agent} failed (exit {r.returncode}); see agent-{agent}.log")
+        return r.stdout
+
+# ---------- stage helpers ----------
+def extract(spec_text: str):
+    acs = re.findall(r"\bAC-\d+\b[^\n]*", spec_text)
+    if not acs:  # enumerate acceptance bullets / numbered criteria
+        bullets = re.findall(r"^\s*(?:[-*]|\d+\.)\s+(.+)$", spec_text, re.M)
+        crit = [b for b in bullets if any(k in b.lower() for k in
+                ("must", "should", "shall", "accept", "return", "reject", "calculate", "charge", "refund"))]
+        acs = [f"AC-{i+1}: {c.strip()}" for i, c in enumerate(crit[:20])]
+    amb = []
+    for line in spec_text.splitlines():
+        low = line.lower()
+        if any(m in low for m in AMBIG_MARKERS) or line.strip().endswith("?"):
+            if line.strip(): amb.append(line.strip())
+    if not acs:
+        amb.append("No acceptance criteria found — spec must state testable acceptance criteria.")
+    return acs, amb
+
+def stage_intake(run: Run, spec_path: Path):
+    text = spec_path.read_text(encoding="utf-8", errors="ignore")
+    acs, amb = extract(text)
+    (run.dir / "input" / spec_path.name).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(spec_path, run.dir / "input" / spec_path.name)
+    req = [f"# Requirements — {run.run_id}", f"\nSource: {spec_path}  Mode: {run.mode}", "\n## Acceptance criteria"]
+    req += [f"- {a}" for a in acs] or ["- (none found)"]
+    req += ["\n## Ambiguities / questions for human"]
+    req += [f"- {a}" for a in amb] or ["- none"]
+    (run.dir / "requirements.md").write_text("\n".join(req) + "\n")
+    # acceptance evidence map stub (test-engineer fills in live mode; dry-run maps ACs to quality gate)
+    amap = "\n".join(f"- {a.split(':')[0].strip()}: evidence = quality-gate.json + platform tests (live mode)" for a in acs)
+    (run.dir / "acceptance-map.md").write_text(f"# Acceptance -> evidence\n{amap}\n")
+    run.state["acceptance_criteria"] = [a.split(":")[0].strip() for a in acs]
+    run.state["ambiguities"] = amb
+    run.audit("intake", "spec-analyst", "extracted requirements", "requirements.md",
+              gate_outcome="blocked" if amb else "pass",
+              rationale=f"{len(acs)} acceptance criteria; {len(amb)} ambiguities")
+
+def stage_analysis(run: Run):
+    amb = run.state.get("ambiguities", [])
+    txt = (f"# Analysis — {run.run_id}\n\n## Ambiguities\n" +
+           ("\n".join(f"- {a}" for a in amb) or "- none") +
+           "\n\n## Domain constraints (from DOMAIN.md)\n- Money integer cents, half-up rounding.\n"
+           "- Synthetic data only; every change attributable in trail.\n"
+           "- No float money anywhere in platform/.\n")
+    (run.dir / "analysis.md").write_text(txt)
+    run.audit("analysis", "spec-analyst", "wrote analysis", "analysis.md",
+              gate_outcome="blocked" if amb else "pass")
+
+def stage_design(run: Run):
+    mocked_handlers = ["accounts", "products", "quotes", "policies", "payments"]
+    runs = "Spec mentions domain areas: " + ", ".join(h for h in mocked_handlers if h in (run.dir / "requirements.md").read_text().lower()) + ".\n"
+    (run.dir / "design.md").write_text(
+        f"# Design — {run.run_id}\n\n{runs}\n## Architecture\nSee plan; platform/ generated in implementation stage.\n"
+        "## Decisions (ADR-style)\n- ADR-1: integer-cent money, half-up rounding, remainder to final installment.\n"
+        "- ADR-2: mocked payment provider behind an interface; audit record per payment/policy change.\n")
+    arch = any(m in (run.dir / "requirements.md").read_text().lower() for m in ARCH_MARKERS) or run.risk == "high"
+    run.state["architectural"] = arch
+    run.audit("design", "designer", "wrote design", "design.md",
+              decision="design_proposed", rationale="architectural" if arch else "standard")
+
+def stage_plan(run: Run):
+    acs = run.state.get("acceptance_criteria", [])
+    tasks = [{"id": f"T-{i+1}", "title": f"Implement {a}", "depends_on": [],
+              "acceptance_criteria": [a], "files": ["platform/"]} for i, a in enumerate(acs)]
+    (run.dir / "tasks.json").write_text(json.dumps(tasks, indent=2))
+    (run.dir / "plan.md").write_text("# Plan\n" + "\n".join(f"- {t['id']}: {t['title']}" for t in tasks) + "\n")
+    (run.dir / "allowlist.txt").write_text("platform/\n")
+    run.audit("plan", "planner", "wrote plan", "plan.md,tasks.json")
+
+def stage_implementation(run: Run):
+    if run.mode == "live":
+        run.call_agent("coder", f"Run {run.run_id}: implement tasks in {(run.dir/'plan.md').read_text()} "
+                                f"only under platform/, one commit per task. Context: {(run.dir/'design.md').read_text()[:4000]}")
+        run.call_agent("test-engineer", f"Run {run.run_id}: write tests for every acceptance criterion in "
+                                        f"{(run.dir/'requirements.md').read_text()}; update acceptance-map.md with evidence.")
+    else:
+        (run.dir / "implementation-notes.md").write_text(
+            "# Implementation (dry-run)\nNo platform/ changes were made. In --live mode coder+test-engineer run here.\n")
+    run.audit("implementation", "coder", "implemented tasks" if run.mode == "live" else "dry-run placeholder",
+              "platform/" if run.mode == "live" else "implementation-notes.md")
+
+def stage_verification(run: Run) -> bool:
+    r = subprocess.run([sys.executable, str(ROOT / "factory" / "quality_gates.py"),
+                        "--run-dir", str(run.dir), "--root", str(ROOT)],
+                       capture_output=True, text=True, timeout=1200)
+    ok = r.returncode == 0
+    run.audit("verification", "quality-gatekeeper", "ran quality gates",
+              "quality-gate.json", gate_outcome="pass" if ok else "fail",
+              rationale=(r.stdout + r.stderr)[-500:])
+    if not ok:
+        (run.dir / "verification-failure.md").write_text(
+            "# Verification failure (injected into retry context)\n```\n" + (r.stdout + r.stderr)[-4000:] + "\n```\n")
+    return ok
+
+def stage_review(run: Run) -> bool:
+    if run.mode == "live":
+        run.call_agent("reviewer", f"Review run {run.run_id} diff per factory/.opencode agents/reviewer.md; "
+                                   f"write {(run.dir/'review.md')}.")
+    else:
+        (run.dir / "review.md").write_text("# Review (dry-run stub)\nNo findings (dry-run). Live mode invokes reviewer subagent.\n")
+    text = (run.dir / "review.md").read_text(errors="ignore")
+    high = bool(re.search(r"(?im)^.*\bhigh\b.*finding|severity:\s*high", text)) and "no findings" not in text.lower()
+    run.audit("review", "reviewer", "reviewed diff", "review.md",
+              gate_outcome="fail" if high else "pass")
+    return not high
+
+def triage(run: Run, why: str):
+    (run.dir / "triage.md").write_text(f"# Failure triage — {run.run_id}\n\nReason: {why}\n\n"
+        "Classification: see pipeline failure_policies. Recovery: halt_for_human (retries exhausted / gate escalation).\n"
+        "Question for human: approve a new approach, supply missing information, or abort this run?\n")
+    run.audit("failure_triage", "failure-triage", "triaged failure", "triage.md",
+              gate_outcome="escalated", rationale=why)
+    run.state["status"] = "awaiting_human"; run.state["gate"] = "escalation"; run.save()
+
+def gate_packet(run: Run, gate: str):
+    packet = [f"# Human gate packet — {run_id(run)} ({gate})", "",
+              "## Decision needed", f"Gate: {gate}. Respond: approve | reject | request-changes",
+              "Resume with: ./factory-run run --resume <run-id> --human <decision> --human-id <you>", "",
+              "## Quality gate", (run.dir / "quality-gate.json").read_text()[:3000] if (run.dir / "quality-gate.json").exists() else "(not run yet)", "",
+              "## Review", (run.dir / "review.md").read_text()[:3000] if (run.dir / "review.md").exists() else "(not run yet)", "",
+              "## Diff (git status/diff-stat)", "```"]
+    for cmd in (["git", "status", "--porcelain"], ["git", "diff", "--stat", "HEAD"]):
+        try:
+            packet.append(subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=30).stdout[:2000])
+        except Exception as e:
+            packet.append(f"(unavailable: {e})")
+    packet.append("```\n## Trail (this run)")
+    for r in trail_query(run_id=run.run_id)[-20:]:
+        packet.append(f"- {r.get('timestamp')} {r.get('stage')} {r.get('actor')} {r.get('action')} [{r.get('gate_outcome')}]")
+    (run.dir / "gate-packet.md").write_text("\n".join(packet) + "\n")
+    run.state["status"] = "awaiting_human"; run.state["gate"] = gate; run.save()
+    run.audit(gate, "human", "paused at human gate", "gate-packet.md", gate_outcome="awaiting_human",
+              rationale=f"evidence in gate-packet.md; resume with --resume {run.run_id}")
+
+def run_id(run: Run) -> str: return run.run_id
+
+def pause_code(run: Run, gate: str) -> int:
+    gate_packet(run, gate)
+    print(f"PAUSED at human gate ({gate}). Run: {run.run_id}")
+    print(f"Evidence: {run.dir}/gate-packet.md")
+    if gate == "ambiguity":
+        print("Question(s) for human:\n" + "\n".join(f"- {a}" for a in run.state.get("ambiguities", [])))
+    print(f"Resume: ./factory-run run --resume {run.run_id} --human approve|reject|request-changes --human-id <you>")
+    return 3
+
+def execute(run: Run, spec_path: Path | None, start: int = 0) -> int:
+    max_retries = int(run.cfg.get("retry", {}).get("max_retries", 3))
+    i = start
+    while i < len(STAGES):
+        stage = STAGES[i]
+        run.state["stage_index"] = i; run.save()
+        if run.budget_exceeded():
+            run.state["status"] = "budget_exceeded"; run.save()
+            run.audit(stage, "traceability-recorder", "budget hard stop", "", gate_outcome="fail",
+                      rationale=f"cost={run.state['cost_usd']} tokens={run.state['tokens']}")
+            print(f"BUDGET EXCEEDED — hard stop. Run: {run.run_id}", file=sys.stderr)
+            return 1
+        try:
+            if stage == "intake":
+                if spec_path is None: raise RuntimeError("no spec loaded")
+                stage_intake(run, spec_path)
+            elif stage == "analysis":
+                stage_analysis(run)
+                if run.state.get("ambiguities"):
+                    return pause_code(run, "ambiguity")
+            elif stage == "design":
+                stage_design(run)
+                if run.state.get("architectural"):
+                    return pause_code(run, "design")
+            elif stage == "plan":
+                stage_plan(run)
+            elif stage == "implementation":
+                stage_implementation(run)
+            elif stage == "verification":
+                if not stage_verification(run):
+                    if run.state["retries"] < max_retries:
+                        run.state["retries"] += 1
+                        run.audit(stage, "failure-triage", f"quality gate failed; retry {run.state['retries']}/{max_retries}",
+                                  "verification-failure.md", gate_outcome="retry")
+                        i = STAGES.index("implementation"); continue
+                    triage(run, "verification failed after max retries")
+                    print(f"ESCALATED to human after {max_retries} retries. See {run.dir}/triage.md")
+                    print(f"Resume after fixing/answering: ./factory-run run --resume {run.run_id} --human request-changes --human-id <you>")
+                    return 3
+            elif stage == "review":
+                if not stage_review(run):
+                    if run.state["retries"] < max_retries:
+                        run.state["retries"] += 1; i = STAGES.index("implementation"); continue
+                    triage(run, "review high-severity findings after max retries"); return 3
+            elif stage == "human_gate":
+                return pause_code(run, "pre_merge")
+            elif stage == "merge":
+                note = "merged (dry-run simulated; no branch touched)" if run.mode != "live" else "merge recorded; use git to merge the run branch"
+                (run.dir / "merge.md").write_text(f"# Merge\n{note}\n")
+                run.audit("merge", "traceability-recorder", "finalised run", "merge.md",
+                          gate_outcome="merged", decision="merged")
+                run.state["status"] = "completed"; run.save()
+                print(f"COMPLETED run {run.run_id}. Artifacts: {run.dir}")
+                return 0
+        except Exception as e:
+            run.audit(stage, "failure-triage", f"stage error: {e}", "", gate_outcome="fail", rationale=str(e))
+            triage(run, f"{stage} error: {e}")
+            print(f"FAILED at {stage}: {e}\nSee {run.dir}/triage.md", file=sys.stderr)
+            return 1
+        i += 1
+    return 0
+
+def setup_worktree(run_id: str):
+    dest = ROOT / "trail" / "runs" / run_id / "worktree"
+    if dest.exists(): return dest
+    r = subprocess.run(["git", "worktree", "add", str(dest), "-b", f"factory/{run_id}", "HEAD"],
+                       cwd=ROOT, capture_output=True, text=True, timeout=120)
+    if r.returncode != 0:
+        print(f"warning: worktree creation failed: {r.stderr.strip()}", file=sys.stderr)
+    return dest
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="factory", description="Software Factory runner")
+    p.add_argument("command", nargs="?", default="run", choices=["run"])
+    p.add_argument("--spec"); p.add_argument("--ticket")
+    p.add_argument("--dry-run", action="store_true", help="stub agents, no model calls (default)")
+    p.add_argument("--live", action="store_true", help="invoke OpenCode agents per stage")
+    p.add_argument("--resume", help="run-id to resume at its human gate")
+    p.add_argument("--human", choices=["approve", "reject", "request-changes"])
+    p.add_argument("--human-id", default=os.environ.get("FACTORY_HUMAN_ID", "human"))
+    p.add_argument("--risk", choices=["normal", "high"], default="normal")
+    p.add_argument("--worktree", action="store_true", help="isolate implementation in a git worktree")
+    p.add_argument("--run-id", help="explicit run-id for a new run")
+    a = p.parse_args(argv)
+
+    cfg = load_yaml(ROOT / "factory" / "config" / "factory.yaml")
+    pipeline = load_yaml(ROOT / "factory" / "pipeline.yaml")
+    mode = "live" if a.live else "dry-run"
+
+    if a.resume:
+        run_dir = ROOT / "trail" / "runs" / a.resume
+        if not (run_dir / "state.json").exists():
+            print(f"no such run: {a.resume}", file=sys.stderr); return 2
+        if not a.human:
+            print("resuming requires --human approve|reject|request-changes", file=sys.stderr); return 2
+        run = Run.__new__(Run)
+        run.run_id, run.mode, run.cfg, run.pipeline = a.resume, mode, cfg, pipeline
+        run.risk, run.worktree_flag, run.dir = "normal", False, run_dir
+        run.state_path = run_dir / "state.json"
+        run.state = json.loads(run.state_path.read_text())
+        if a.live: run.mode = "live"
+        gate = run.state.get("gate", "pre_merge")
+        run.audit(gate, "human", f"human decision: {a.human}", "human-decision.json",
+                  gate_outcome=a.human, decision=a.human, actor=a.human_id,
+                  rationale=f"human {a.human_id} at {gate} gate")
+        (run_dir / "human-decision.json").write_text(json.dumps(
+            {"gate": gate, "decision": a.human, "human": a.human_id, "at": now()}, indent=2))
+        if a.human == "reject":
+            run.state["status"] = "rejected"; run.save()
+            print(f"REJECTED by {a.human_id}. Run {a.resume} closed. Trail preserved in {run_dir}")
+            return 4
+        if a.human == "request-changes":
+            if run.state.get("retries", 0) >= int(cfg.get("retry", {}).get("max_retries", 3)):
+                triage(run, "human requested changes but retries exhausted"); return 3
+            run.state["retries"] = run.state.get("retries", 0) + 1
+            run.state["status"] = "running"; run.save()
+            spec_rel = run.state.get("spec_relative", "")
+            spec_path = (ROOT / spec_rel) if spec_rel else None
+            start = STAGES.index("implementation") if gate in ("pre_merge", "escalation") else STAGES.index("design") + 1
+            return execute(run, spec_path, start=start)
+        # approve
+        run.state["status"] = "running"; run.save()
+        spec_rel = run.state.get("spec_relative", "")
+        spec_path = (ROOT / spec_rel) if spec_rel else None
+        if gate == "ambiguity":
+            print("Ambiguity approved by human: proceeding with documented assumptions in analysis.md", file=sys.stderr)
+            run.audit("analysis", "human", "ambiguity accepted by human", "analysis.md",
+                      gate_outcome="approve", actor=a.human_id)
+            return execute(run, spec_path, start=STAGES.index("design"))
+        if gate == "design":
+            return execute(run, spec_path, start=STAGES.index("plan"))
+        if gate == "escalation":
+            return execute(run, spec_path, start=STAGES.index("implementation"))
+        return execute(run, spec_path, start=STAGES.index("merge"))
+
+    spec = a.spec or a.ticket
+    if not spec:
+        p.print_usage(sys.stderr); print("error: --spec <path> or --ticket <path> required", file=sys.stderr); return 2
+    spec_path = Path(spec)
+    if not spec_path.is_absolute(): spec_path = (Path.cwd() / spec_path).resolve()
+    if not spec_path.exists():
+        print(f"spec not found: {spec_path}", file=sys.stderr); return 2
+
+    run_id = a.run_id or f"{time.strftime('%Y%m%d-%H%M%S')}-{slug(spec_path.stem)}-{uuid.uuid4().hex[:6]}"
+    run = Run(run_id, mode, cfg, pipeline, risk=a.risk, worktree=a.worktree)
+    try:
+        run.state["spec_relative"] = str(spec_path.relative_to(ROOT))
+    except ValueError:
+        run.state["spec_relative"] = str(spec_path)
+    ctx_limit = int(cfg.get("context", {}).get("retrieve_limit", 8))
+    snapshot = retrieve(spec_path.read_text(errors="ignore")[:2000], ROOT, ctx_limit)
+    (run.dir / "context.json").write_text(json.dumps(snapshot, indent=2))
+    run.state["context_version"] = {"git_sha": git_sha(ROOT), "retrieved": sorted(snapshot["context_version"]["docs"]),
+                                    "retrieved_hashes": snapshot["context_version"]["docs"]}
+    run.state["parent_session"] = os.environ.get("OPENCODE_SESSION_ID", "")
+    run.save()
+    run.audit("intake", "traceability-recorder", "run created; context snapshot taken", "context.json",
+              rationale=f"git_sha={run.state['context_version']['git_sha']}")
+    if a.worktree:
+        wt = setup_worktree(run_id)
+        run.state["worktree"] = str(wt); run.save()
+    print(f"Run {run_id} ({mode}) — stages: {' -> '.join(STAGES)}")
+    return execute(run, spec_path, start=0)
+
+if __name__ == "__main__":
+    raise SystemExit(main())

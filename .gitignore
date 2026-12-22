@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.pyc
+# Run artifacts and local trail records are runtime evidence, not source.
+trail/runs/*
+!trail/runs/.gitkeep
+trail/audit.jsonl
+trail/decisions.jsonl
