@@ -4,9 +4,10 @@
 - Home-contents insurance backend: accounts, products (JSON config), quotes, policies, payments.
 - **Money is integer cents everywhere.** Never float/Decimal/`toFixed` for money.
 - Rounding: half-up to the nearest cent unless a spec explicitly states otherwise.
-- Monthly installments: exact integer-cent split; remainder (difference) goes in the
-  **final** installment so the installments sum exactly to the premium. A negative
-  final installment is valid where a refund exceeds installments already paid (IP-101 class).
+- Monthly installments (Part 2 spec): amount = annual premium / 12 rounded **down**;
+  any remaining cents are added to the **first** installment so the 12 sum exactly to the
+  premium; installment n due start + (n−1) months. (Later cancellation tickets may adjust the
+  final installment, incl. negative where a refund exceeds installments already paid.)
 - Premium formula, notice periods, earned-premium and cancellation rules come from the
   incoming spec/ticket — treat spec values as given context, never hard-code IP-101 values.
 

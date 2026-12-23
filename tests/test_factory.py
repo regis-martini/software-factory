@@ -90,6 +90,17 @@ class TestFactory(unittest.TestCase):
         self.assertEqual(state["gate"], "ambiguity")
         self.assertTrue(state["ambiguities"])
 
+    def test_part2_spec_present_and_aligned(self):
+        spec = (ROOT / "specs" / "part2-platform-specification.md").read_text()
+        for needle in ("HOME_BASIC", "HOME_COMFORT", "ratePerThousand",
+                       "added to the **first** installment", "rounded half-up",
+                       "mocked payment provider", "audit trail", "one command"):
+            self.assertIn(needle, spec)
+        # factory-wide guidance must not contradict the spec's remainder rule
+        agents = (ROOT / "AGENTS.md").read_text()
+        self.assertIn("**first** installment", agents)
+        self.assertNotIn("remainder (difference) goes in the", agents)
+
     def test_retrieval(self):
         sys.path.insert(0, str(ROOT / "factory"))
         from tools.retrieve import retrieve

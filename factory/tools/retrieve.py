@@ -21,7 +21,7 @@ def git_sha(root: Path) -> str:
         return "no-git"
 
 def collect(root: Path) -> list[Path]:
-    pats = ["AGENTS.md", "DOMAIN.md", "docs/**/*.md", "trail/decisions.jsonl",
+    pats = ["AGENTS.md", "DOMAIN.md", "docs/**/*.md", "specs/**/*.md", "trail/decisions.jsonl",
             "trail/runs/*/design.md", "platform/**/*"]
     files = []
     for pat in pats:

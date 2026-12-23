@@ -151,7 +151,7 @@ def stage_design(run: Run):
     runs = "Spec mentions domain areas: " + ", ".join(h for h in mocked_handlers if h in (run.dir / "requirements.md").read_text().lower()) + ".\n"
     (run.dir / "design.md").write_text(
         f"# Design — {run.run_id}\n\n{runs}\n## Architecture\nSee plan; platform/ generated in implementation stage.\n"
-        "## Decisions (ADR-style)\n- ADR-1: integer-cent money, half-up rounding, remainder to final installment.\n"
+        "## Decisions (ADR-style)\n- ADR-1: integer-cent money, half-up rounding, installment remainder cents added to the first installment (Part 2 spec).\n"
         "- ADR-2: mocked payment provider behind an interface; audit record per payment/policy change.\n")
     arch = any(m in (run.dir / "requirements.md").read_text().lower() for m in ARCH_MARKERS) or run.risk == "high"
     run.state["architectural"] = arch
