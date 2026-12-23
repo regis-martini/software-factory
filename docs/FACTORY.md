@@ -49,6 +49,20 @@ flowchart LR
 - **Pre-merge gate**: mandatory for every change — accountability for merging, with full evidence.
 Everything else is unattended; failures loop back (verification/review → implementation, ≤ `retry.max_retries` in `factory/config/factory.yaml`), then escalate via failure-triage to a human.
 
+## Answering a human gate (no agent restart)
+While paused, edit the run artifacts directly — they are plain Markdown in `trail/runs/<run-id>/`:
+- **Ambiguity gate:** add your answers under “Ambiguities / questions for human” in `requirements.md` (and/or fix `specs/…`).
+- **Design gate:** amend decisions/trade-offs in `design.md`.
+- **Pre-merge gate:** no edits — approve/reject/request-changes on the evidence in `gate-packet.md`.
+
+Then resume (same command works live or dry-run; `--live` if that was the run mode):
+```bash
+./factory-run run --resume <run-id> --human approve --human-id <you> [--live]
+./factory-run run --resume <run-id> --human reject --human-id <you>
+./factory-run run --resume <run-id> --human request-changes --human-id <you>
+```
+No restart needed: each stage is a fresh `opencode run` invocation, OpenCode live-reloads agent definitions, and the next agent reads your edited files. On resume the runner snapshots your edited artifacts to `approved-<gate>/` and records their SHA-256 prefixes in the trail. Edits to `specs/…` are picked up by designer/planner stages that have not run yet; intake does not re-run unless you start a new run.
+
 ## Quality gates (`factory/quality_gates.py`, zero-error policy)
 Unit/integration tests (from ACs, platform command in config), lint, typecheck, coverage ≥ threshold
 (when `coverage.json` present), acceptance-criteria→evidence mapping, diff-size limits, file

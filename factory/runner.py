@@ -11,7 +11,7 @@ Exit codes: 0 completed/merged · 1 failed · 2 usage/config · 3 paused at huma
 gate (resume with --resume) · 4 rejected by human.
 """
 from __future__ import annotations
-import argparse, json, os, re, shutil, subprocess, sys, time, uuid
+import argparse, hashlib, json, os, re, shutil, subprocess, sys, time, uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -432,11 +432,27 @@ def main(argv=None):
         run.state = json.loads(run.state_path.read_text())
         if a.live: run.mode = "live"
         gate = run.state.get("gate", "pre_merge")
+        # Humans may edit run artifacts (requirements.md / design.md / spec) while paused.
+        # Hash them at resume time so the exact versions approved are traceable in the trail.
+        edited_hashes = {}
+        for name in ("requirements.md", "design.md", "analysis.md"):
+            p = run_dir / name
+            if p.exists():
+                edited_hashes[name] = hashlib.sha256(p.read_bytes()).hexdigest()[:16]
+        spec_rel0 = run.state.get("spec_relative", "")
+        if spec_rel0 and (ROOT / spec_rel0).exists():
+            edited_hashes[spec_rel0] = hashlib.sha256((ROOT / spec_rel0).read_bytes()).hexdigest()[:16]
+        snap = run_dir / f"approved-{gate}"
+        snap.mkdir(exist_ok=True)
+        for name in ("requirements.md", "design.md", "analysis.md"):
+            if (run_dir / name).exists():
+                shutil.copyfile(run_dir / name, snap / name)
         run.audit(gate, "human", f"human decision: {a.human}", "human-decision.json",
                   gate_outcome=a.human, decision=a.human, actor=a.human_id,
-                  rationale=f"human {a.human_id} at {gate} gate")
+                  rationale=f"human {a.human_id} at {gate} gate; approved artifact sha256[:16]={edited_hashes}")
         (run_dir / "human-decision.json").write_text(json.dumps(
-            {"gate": gate, "decision": a.human, "human": a.human_id, "at": now()}, indent=2))
+            {"gate": gate, "decision": a.human, "human": a.human_id, "at": now(),
+             "approved_artifact_hashes": edited_hashes}, indent=2))
         if a.human == "reject":
             run.state["status"] = "rejected"; run.save()
             print(f"REJECTED by {a.human_id}. Run {a.resume} closed. Trail preserved in {run_dir}")
