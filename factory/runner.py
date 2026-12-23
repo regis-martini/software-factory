@@ -165,6 +165,12 @@ def stage_intake(run: Run, spec_path: Path):
         m = re.search(r"Ambiguities[^\n]*(?:\n(.*))?(?=\n## |\Z)", new_text, re.S)
         amb_section = (m.group(1) or "") if m else ""
         amb2 = [ln.strip("- ").strip() for ln in amb_section.splitlines() if ln.strip() and ln.strip() not in ("- none", "none")]
+        if not ids:
+            amb2.append("Live spec-analyst produced no acceptance criteria — human must review requirements.md.")
+        elif len(ids) < 5:
+            amb2.append(f"Live spec-analyst produced only {len(ids)} acceptance criterion(a) ({', '.join(ids)}) — human must confirm coverage before design.")
+        if m is None:
+            amb2.append("Live spec-analyst output has no 'Ambiguities' section — human must confirm nothing is ambiguous.")
         run.state["ambiguities"] = amb2
         acs, amb = ids, amb2
     run.audit("intake", "spec-analyst", "extracted requirements", "requirements.md",
@@ -199,8 +205,21 @@ def stage_design(run: Run):
             "and open questions. Reply one-paragraph summary.")
         if not (run.dir / "design.md").exists() or len((run.dir / "design.md").read_text(errors="ignore")) < 200:
             raise RuntimeError("designer produced no substantive design.md in live mode")
-    arch = any(m in (run.dir / "requirements.md").read_text().lower() for m in ARCH_MARKERS) or run.risk == "high"
+    req_text = (run.dir / "requirements.md").read_text().lower()
+    plat = Path(run.state["worktree"]) / "platform" if run.state.get("worktree") else ROOT / "platform"
+    greenfield = not (plat.exists() and any(p.is_file() and p.name != ".gitkeep" for p in plat.rglob("*")))
+    design_text = (run.dir / "design.md").read_text(errors="ignore").lower()
+    open_q = re.search(r"open questions?(?:\n(.*))?(?=\n# |\Z)", design_text, re.S)
+    has_open_questions = bool(open_q and any(ln.strip() for ln in (open_q.group(1) or "").splitlines()
+                                             if ln.strip() and ln.strip() not in ("- none", "none")))
+    # Design gate is mandatory for greenfield builds (architecture-defining), high-risk work,
+    # keyword/architecture signals, or a designer-flagged open question. Low-risk changes on an
+    # existing codebase may skip it.
+    arch = (greenfield or has_open_questions or run.risk == "high"
+            or any(m in req_text for m in ARCH_MARKERS) or any(m in design_text for m in ARCH_MARKERS))
     run.state["architectural"] = arch
+    run.state["design_gate_reason"] = ("greenfield" if greenfield else "open_questions" if has_open_questions
+                                       else "risk_or_architecture" if arch else "skipped_low_risk")
     run.audit("design", "designer", "wrote design", "design.md",
               decision="design_proposed", rationale="architectural" if arch else "standard")
 

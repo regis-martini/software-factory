@@ -68,10 +68,16 @@ class TestFactory(unittest.TestCase):
             self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
             run_dir = ROOT / "trail" / "runs" / rid
             self.assertTrue((run_dir / "gate-packet.md").exists())
-            self.assertTrue((run_dir / "quality-gate.json").exists())
+            self.assertTrue((run_dir / "design.md").exists())
             state = json.loads((run_dir / "state.json").read_text())
             self.assertEqual(state["status"], "awaiting_human")
+            # Greenfield (empty platform/) => mandatory design gate fires BEFORE any coding.
+            self.assertEqual(state["gate"], "design")
+            r1b = run_cli("run", "--resume", rid, "--human", "approve", "--human-id", "tester")
+            self.assertEqual(r1b.returncode, 3, r1b.stdout + r1b.stderr)  # now pauses at pre-merge gate
+            state = json.loads((run_dir / "state.json").read_text())
             self.assertEqual(state["gate"], "pre_merge")
+            self.assertTrue((run_dir / "quality-gate.json").exists())
             r2 = run_cli("run", "--resume", rid, "--human", "approve", "--human-id", "tester")
             self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
             rows = trail_mod.query(run_id=rid)
