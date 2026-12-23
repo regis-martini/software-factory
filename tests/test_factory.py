@@ -101,6 +101,20 @@ class TestFactory(unittest.TestCase):
         self.assertIn("**first** installment", agents)
         self.assertNotIn("remainder (difference) goes in the", agents)
 
+    def test_live_coder_no_code_is_failure(self):
+        import runner as runner_mod
+        run = runner_mod.Run.__new__(runner_mod.Run)
+        run.run_id = "test-nocode"; run.mode = "live"; run.cfg = {}; run.pipeline = {}
+        run.risk = "normal"; run.worktree_flag = False
+        run.dir = ROOT / "trail" / "runs" / "test-nocode"; run.dir.mkdir(parents=True, exist_ok=True)
+        run.state_path = run.dir / "state.json"
+        run.state = {"cost_usd": 0.0, "tokens": 0, "history": [], "retries": 0}
+        (run.dir / "plan.md").write_text("plan"); (run.dir / "design.md").write_text("design")
+        run.call_agent = lambda agent, prompt: "text only, no files"
+        run.audit = lambda *a, **k: None
+        with self.assertRaises(RuntimeError):
+            runner_mod.stage_implementation(run)
+
     def test_retrieval(self):
         sys.path.insert(0, str(ROOT / "factory"))
         from tools.retrieve import retrieve

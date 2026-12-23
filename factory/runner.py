@@ -89,15 +89,28 @@ class Run:
         exe = shutil.which("opencode")
         if not exe:
             raise RuntimeError("opencode CLI not found; use --dry-run or install OpenCode")
-        model = os.environ.get("FACTORY_MODEL") or None
+        model = os.environ.get("FACTORY_MODEL") or (self.cfg.get("models", {}).get("default") or None)
         cmd = [exe, "run", "--agent", agent]
         if model: cmd += ["--model", model]
         cmd += [prompt]
-        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=3600)
-        (self.dir / f"agent-{agent}.log").write_text(r.stdout + "\n---STDERR---\n" + r.stderr)
-        if r.returncode != 0:
-            raise RuntimeError(f"agent {agent} failed (exit {r.returncode}); see agent-{agent}.log")
-        return r.stdout
+        cwd = Path(self.state["worktree"]) if self.state.get("worktree") else ROOT
+        log_path = self.dir / f"agent-{agent}.log"
+        print(f"\n▶ agent '{agent}' ({model or 'agent default'}) starting in {cwd} … (streaming below; local models can take minutes on CPU)", flush=True)
+        started = time.time()
+        out_parts = []
+        with log_path.open("w", encoding="utf-8") as log:
+            proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, text=True, bufsize=1)
+            assert proc.stdout is not None
+            for line in proc.stdout:
+                out_parts.append(line); log.write(line); log.flush()
+                sys.stdout.write(line); sys.stdout.flush()
+            proc.wait(timeout=3600)
+        elapsed = time.time() - started
+        print(f"■ agent '{agent}' finished exit={proc.returncode} after {elapsed:.0f}s; log: {log_path}", flush=True)
+        if proc.returncode != 0:
+            raise RuntimeError(f"agent {agent} failed (exit {proc.returncode}); see {log_path}")
+        return "".join(out_parts)
 
 # ---------- stage helpers ----------
 def extract(spec_text: str):
@@ -170,7 +183,13 @@ def stage_plan(run: Run):
 def stage_implementation(run: Run):
     if run.mode == "live":
         run.call_agent("coder", f"Run {run.run_id}: implement tasks in {(run.dir/'plan.md').read_text()} "
-                                f"only under platform/, one commit per task. Context: {(run.dir/'design.md').read_text()[:4000]}")
+                                f"only under platform/, one commit per task. Context: {(run.dir/'design.md').read_text()[:4000]}. "
+                                "Create/edit the actual files under platform/ with your tools NOW (do not just describe them or emit tool-call JSON as text). "
+                                "When done, reply with a one-paragraph summary of files created.")
+        plat = Path(run.state["worktree"]) / "platform" if run.state.get("worktree") else ROOT / "platform"
+        created = [p for p in plat.rglob("*") if p.is_file() and p.name != ".gitkeep"] if plat.exists() else []
+        if not created:
+            raise RuntimeError(f"coder produced NO files under {plat} — treating as implementation failure (agent may have only emitted text). See agent-coder.log")
         run.call_agent("test-engineer", f"Run {run.run_id}: write tests for every acceptance criterion in "
                                         f"{(run.dir/'requirements.md').read_text()}; update acceptance-map.md with evidence.")
     else:
@@ -248,6 +267,7 @@ def execute(run: Run, spec_path: Path | None, start: int = 0) -> int:
     i = start
     while i < len(STAGES):
         stage = STAGES[i]
+        print(f"\n══ stage {i+1}/{len(STAGES)}: {stage} (run {run.run_id}, retries={run.state['retries']}) ══", flush=True)
         run.state["stage_index"] = i; run.save()
         if run.budget_exceeded():
             run.state["status"] = "budget_exceeded"; run.save()
@@ -405,7 +425,26 @@ def main(argv=None):
         wt = setup_worktree(run_id)
         run.state["worktree"] = str(wt); run.save()
     print(f"Run {run_id} ({mode}) — stages: {' -> '.join(STAGES)}")
+    if mode == "live":
+        _preflight_warn()
     return execute(run, spec_path, start=0)
+
+def _preflight_warn():
+    """Warn (never block) about slow local-inference setups detected via Ollama /api/ps."""
+    try:
+        import urllib.request
+        with urllib.request.urlopen("http://127.0.0.1:11434/api/ps", timeout=3) as r:
+            models = json.loads(r.read()).get("models", [])
+        for m in models:
+            ctx = m.get("context_length", 0)
+            if ctx and ctx < 8192:
+                print(f"⚠ Ollama model {m.get('name')} context_length={ctx} (<8192): raise with OLLAMA_CONTEXT_LENGTH on the ollama server. "
+                      "Agent prompts/tool calls may be truncated or slow.", flush=True)
+            if m.get("size_vram", 1) == 0:
+                print(f"⚠ Ollama model {m.get('name')} is CPU-only (size_vram=0): expect minutes per agent call. "
+                      "Check GPU/ROCm/CUDA offload if available.", flush=True)
+    except Exception:
+        pass  # not Ollama / unreachable: agent call itself will surface any error
 
 if __name__ == "__main__":
     raise SystemExit(main())

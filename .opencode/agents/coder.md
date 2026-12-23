@@ -36,6 +36,7 @@ permissions:
   - action: ask
     resource: "*"
     effect: allow
+steps: 30
 ---
 
 You are the coder. Implement the current task from trail/runs/<run-id>/plan.md exactly,

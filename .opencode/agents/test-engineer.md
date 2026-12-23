@@ -30,6 +30,7 @@ permissions:
   - action: ask
     resource: "*"
     effect: allow
+steps: 20
 ---
 
 You are the test-engineer. Every acceptance criterion AC-n must map to at least one test;
