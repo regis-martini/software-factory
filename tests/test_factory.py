@@ -115,6 +115,29 @@ class TestFactory(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             runner_mod.stage_implementation(run)
 
+    def test_live_intake_invokes_spec_analyst(self):
+        import runner as runner_mod
+        run = runner_mod.Run.__new__(runner_mod.Run)
+        run.run_id = "test-live-intake"; run.mode = "live"; run.cfg = {}; run.pipeline = {}
+        run.risk = "normal"; run.worktree_flag = False
+        run.dir = ROOT / "trail" / "runs" / "test-live-intake"; run.dir.mkdir(parents=True, exist_ok=True)
+        run.state_path = run.dir / "state.json"
+        run.state = {"cost_usd": 0.0, "tokens": 0, "history": [], "retries": 0}
+        calls = []
+        def fake_agent(agent, prompt):
+            calls.append(agent)
+            (run.dir / "requirements.md").write_text(
+                "# Requirements\n## Acceptance criteria\n- AC-1: accounts CRUD\n- AC-2: premium half-up\n"
+                "## Ambiguities / questions for human\n- How are optional coverages priced?\n")
+            return "ok"
+        run.call_agent = fake_agent
+        run.audit = lambda *a, **k: None
+        spec = run.dir / "spec.md"; spec.write_text("# S\n- Accounts can be created and must validate email.\n")
+        runner_mod.stage_intake(run, spec)
+        self.assertEqual(calls, ["spec-analyst"])
+        self.assertEqual(run.state["acceptance_criteria"], ["AC-1", "AC-2"])
+        self.assertTrue(any("optional coverages" in a for a in run.state["ambiguities"]))
+
     def test_retrieval(self):
         sys.path.insert(0, str(ROOT / "factory"))
         from tools.retrieve import retrieve

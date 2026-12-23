@@ -119,7 +119,9 @@ def extract(spec_text: str):
         bullets = re.findall(r"^\s*(?:[-*]|\d+\.)\s+(.+)$", spec_text, re.M)
         crit = [b for b in bullets if any(k in b.lower() for k in
                 ("must", "should", "shall", "accept", "return", "reject", "calculate", "charge", "refund"))]
-        acs = [f"AC-{i+1}: {c.strip()}" for i, c in enumerate(crit[:20])]
+        if len(crit) < 8:  # keyword filter starves most specs; fall back to all bullets (stub quality only)
+            crit = bullets
+        acs = [f"AC-{i+1}: {c.strip()}" for i, c in enumerate(crit[:25])]
     amb = []
     for line in spec_text.splitlines():
         low = line.lower()
@@ -144,6 +146,27 @@ def stage_intake(run: Run, spec_path: Path):
     (run.dir / "acceptance-map.md").write_text(f"# Acceptance -> evidence\n{amap}\n")
     run.state["acceptance_criteria"] = [a.split(":")[0].strip() for a in acs]
     run.state["ambiguities"] = amb
+    if run.mode == "live":
+        # The stub above is only a safety net: in live mode the spec-analyst agent
+        # must actually read the spec and write substantive requirements.
+        run.call_agent("spec-analyst",
+            f"Run {run.run_id}: FIRST read the spec file at {spec_path} with your read tool. "
+            f"Then OVERWRITE {run.dir/'requirements.md'} with: numbered requirements (REQ-1..) covering ALL rules in the spec, "
+            "testable acceptance criteria (AC-1..) covering accounts/products/quotes/policies/payments/NFRs, "
+            "and a heading 'Ambiguities / questions for human' listing ONLY genuine ambiguities (e.g. how optional coverages are selected/priced, "
+            "sum-insured API units, installment status/retry semantics) or '- none'. "
+            "Money is integer cents; installment remainder cents go to the FIRST installment per spec. Reply one-paragraph summary.")
+        new_text = (run.dir / "requirements.md").read_text(encoding="utf-8", errors="ignore")
+        ids = list(dict.fromkeys(re.findall(r"\bAC-\d+\b", new_text)))
+        if ids:
+            run.state["acceptance_criteria"] = ids
+            amap = "\n".join(f"- {i}: evidence = platform tests + quality-gate.json" for i in ids)
+            (run.dir / "acceptance-map.md").write_text(f"# Acceptance -> evidence\n{amap}\n")
+        m = re.search(r"Ambiguities[^\n]*(?:\n(.*))?(?=\n## |\Z)", new_text, re.S)
+        amb_section = (m.group(1) or "") if m else ""
+        amb2 = [ln.strip("- ").strip() for ln in amb_section.splitlines() if ln.strip() and ln.strip() not in ("- none", "none")]
+        run.state["ambiguities"] = amb2
+        acs, amb = ids, amb2
     run.audit("intake", "spec-analyst", "extracted requirements", "requirements.md",
               gate_outcome="blocked" if amb else "pass",
               rationale=f"{len(acs)} acceptance criteria; {len(amb)} ambiguities")
@@ -166,6 +189,16 @@ def stage_design(run: Run):
         f"# Design — {run.run_id}\n\n{runs}\n## Architecture\nSee plan; platform/ generated in implementation stage.\n"
         "## Decisions (ADR-style)\n- ADR-1: integer-cent money, half-up rounding, installment remainder cents added to the first installment (Part 2 spec).\n"
         "- ADR-2: mocked payment provider behind an interface; audit record per payment/policy change.\n")
+    if run.mode == "live":
+        spec_path = run.state.get("spec_relative", "")
+        run.call_agent("designer",
+            f"Run {run.run_id}: FIRST read {(run.dir/'requirements.md')} and the spec at {spec_path} with your read tool. "
+            f"Then OVERWRITE {run.dir/'design.md'} with a concrete design: stack choice (Go OR TypeScript/NestJS) WITH rationale, "
+            "architecture/modules, data model, API contract (endpoints, request/response incl. money units in cents), "
+            "premium/installment calculation rules, mocked payment provider design, audit trail design, ADR-style decisions with trade-offs, "
+            "and open questions. Reply one-paragraph summary.")
+        if not (run.dir / "design.md").exists() or len((run.dir / "design.md").read_text(errors="ignore")) < 200:
+            raise RuntimeError("designer produced no substantive design.md in live mode")
     arch = any(m in (run.dir / "requirements.md").read_text().lower() for m in ARCH_MARKERS) or run.risk == "high"
     run.state["architectural"] = arch
     run.audit("design", "designer", "wrote design", "design.md",
@@ -178,12 +211,27 @@ def stage_plan(run: Run):
     (run.dir / "tasks.json").write_text(json.dumps(tasks, indent=2))
     (run.dir / "plan.md").write_text("# Plan\n" + "\n".join(f"- {t['id']}: {t['title']}" for t in tasks) + "\n")
     (run.dir / "allowlist.txt").write_text("platform/\n")
+    if run.mode == "live":
+        run.call_agent("planner",
+            f"Run {run.run_id}: FIRST read {(run.dir/'design.md')} and {(run.dir/'requirements.md')} with your read tool. "
+            f"Then OVERWRITE {run.dir/'plan.md'} with ordered atomic tasks (testable outcome per task, dependencies, AC ids covered) "
+            f"and WRITE {run.dir/'tasks.json'} as a JSON array of objects with keys id,title,depends_on,acceptance_criteria,files. "
+            "Cover scaffolding, config loading, accounts, quotes/premium math, policies, installments, mocked payments, audit, OpenAPI, one-command start, tests. "
+            "Reply one-paragraph summary.")
+        try:
+            parsed = json.loads((run.dir / "tasks.json").read_text())
+            if isinstance(parsed, list) and parsed:
+                files = sorted({f for t in parsed for f in (t.get("files") or ["platform/"])})
+                (run.dir / "allowlist.txt").write_text("\n".join(files) + "\n")
+        except Exception:
+            pass  # keep stub plan; coder still gets design+requirements paths and must flag gaps
     run.audit("plan", "planner", "wrote plan", "plan.md,tasks.json")
 
 def stage_implementation(run: Run):
     if run.mode == "live":
-        run.call_agent("coder", f"Run {run.run_id}: implement tasks in {(run.dir/'plan.md').read_text()} "
-                                f"only under platform/, one commit per task. Context: {(run.dir/'design.md').read_text()[:4000]}. "
+        run.call_agent("coder", f"Run {run.run_id}: FIRST read these files with your read tool: spec={run.state.get('spec_relative','')}, "
+                                f"requirements={(run.dir/'requirements.md')}, design={(run.dir/'design.md')}, plan={(run.dir/'plan.md')}. "
+                                f"Then implement the plan ({(run.dir/'plan.md').read_text()[:3000]}) only under platform/, one commit per task. "
                                 "Create/edit the actual files under platform/ with your tools NOW (do not just describe them or emit tool-call JSON as text). "
                                 "When done, reply with a one-paragraph summary of files created.")
         plat = Path(run.state["worktree"]) / "platform" if run.state.get("worktree") else ROOT / "platform"
