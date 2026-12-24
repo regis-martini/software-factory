@@ -1,7 +1,7 @@
 ---
 description: Parses incoming spec/ticket into structured requirements, ambiguities, and acceptance criteria. Never guesses on ambiguous requirements.
 mode: primary
-model: ollama/qwen2.5-coder:14b
+model: ollama/qwen3:8b
 permissions:
   - action: "*"
     resource: "*"

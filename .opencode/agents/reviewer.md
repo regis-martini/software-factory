@@ -1,7 +1,7 @@
 ---
 description: Read-only review of the diff: correctness, security, regressions, missing tests. Produces structured findings; never edits.
 mode: subagent
-model: ollama/qwen2.5-coder:14b
+model: ollama/qwen3:8b
 permissions:
   - action: "*"
     resource: "*"

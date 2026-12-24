@@ -13,11 +13,11 @@ quality_gates:
   typecheck_command: ""
 models:
   # Local-first: Ollama on this machine (no cloud account/API key). Requires:
-  #   ollama serve && ollama pull qwen2.5-coder:14b
+  #   ollama serve && ollama pull qwen3:8b
   # Swap for a smaller/faster local model (e.g. ollama/qwen3.5:4b) or a cloud
   # model (e.g. anthropic/...) by editing this line, the agents' `model:`
   # frontmatter, or the FACTORY_MODEL env var (runner passes it to opencode run).
-  default: ollama/qwen2.5-coder:14b
+  default: ollama/qwen3:8b
   reviewer_second_model: ""
   # Override per environment: FACTORY_MODEL, FACTORY_REVIEWER_MODEL
 context:

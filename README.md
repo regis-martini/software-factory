@@ -22,8 +22,8 @@ python3 factory/trail.py verify
 Agents run **fully locally** via Ollama; no cloud account or API key is needed:
 ```bash
 ollama serve                                   # if not already running
-ollama pull qwen2.5-coder:14b                         # the default factory model (tools-capable)
-cp .env.example .env                           # FACTORY_MODEL=ollama/qwen2.5-coder:14b already set
+ollama pull qwen3:8b                         # the default factory model (tools-capable)
+cp .env.example .env                           # FACTORY_MODEL=ollama/qwen3:8b already set
 ./factory-run run --ticket path/to/ticket.md --live --worktree
 ./factory-run run --resume <run-id> --human approve --human-id <you>
 ```

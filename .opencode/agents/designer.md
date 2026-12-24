@@ -1,7 +1,7 @@
 ---
 description: Produces architecture/design artifacts and ADR-style decisions from analysed requirements.
 mode: primary
-model: ollama/qwen2.5-coder:14b
+model: ollama/qwen3:8b
 permissions:
   - action: "*"
     resource: "*"

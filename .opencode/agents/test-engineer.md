@@ -1,7 +1,7 @@
 ---
 description: Writes/updates tests derived from acceptance criteria, before or alongside implementation.
 mode: primary
-model: ollama/qwen2.5-coder:14b
+model: ollama/qwen3:8b
 permissions:
   - action: "*"
     resource: "*"

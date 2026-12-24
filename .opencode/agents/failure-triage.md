@@ -1,7 +1,7 @@
 ---
 description: Classifies failures (ambiguous spec, test loop, off-track agent, budget) and proposes recovery. Read-only.
 mode: subagent
-model: ollama/qwen2.5-coder:14b
+model: ollama/qwen3:8b
 permissions:
   - action: "*"
     resource: "*"

@@ -1,7 +1,7 @@
 ---
 description: Runs executable quality gates (tests, lint, types, acceptance mapping, float-money, diff-size) independently of the coder. Read-only.
 mode: subagent
-model: ollama/qwen2.5-coder:14b
+model: ollama/qwen3:8b
 permissions:
   - action: "*"
     resource: "*"

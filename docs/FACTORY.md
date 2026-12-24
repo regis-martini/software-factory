@@ -98,13 +98,16 @@ python3 -m pytest tests/ -q   # or: python3 -m unittest discover -s tests
 Env: see `.env.example` (`FACTORY_MODEL`, `FACTORY_HUMAN_ID`). No secrets in repo.
 
 ## Local models (Ollama) — default
-All agents default to `ollama/qwen2.5-coder:14b` served by Ollama on `http://127.0.0.1:11434`
+All agents default to `ollama/qwen3:8b` served by Ollama on `http://127.0.0.1:11434`
 (`.opencode/opencode.jsonc` → `providers.ollama.settings.baseURL`; OpenCode discovers pulled
-completion models automatically, no account/key). Setup: `ollama serve && ollama pull qwen2.5-coder:14b`.
-Swap models via `FACTORY_MODEL` env or the agents' `model:` frontmatter. The 14B coder model
-is the default for implementation quality; `ollama/qwen3.5:4b` (also pulled) is a faster
-fallback for light stages. Local models remain slower/less precise than frontier cloud models,
-mitigated by the quality gates + reviewer + human pre-merge gate.
+completion models automatically, no account/key). Setup: `ollama serve && ollama pull qwen3:8b`.
+Swap models via `FACTORY_MODEL` env or the agents' `model:` frontmatter. Default is
+`ollama/qwen3:8b` because its Ollama chat template returns structured `tool_calls` (verified);
+`qwen2.5-coder:14b` was retired as default — it returns tool calls as plain text, so agents
+cannot read/write files. Local models remain slower/less precise than frontier cloud models,
+mitigated by the quality gates + reviewer + human pre-merge gate. **Pre-flight:** before a live
+run, confirm the model tool-calls (direct `/api/chat` tools test or a one-file `opencode run`
+read test); the runner also fails any live stage whose agent doesn't actually overwrite its artifact.
 
 ## Numbers (Step 1 defaults, `factory/config/factory.yaml`)
 Max cost/run $25 (config, est. only in live mode), max 400k tokens, verification/review retries 3,

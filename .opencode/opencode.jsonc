@@ -1,9 +1,9 @@
 {
   "$schema": "https://opencode.ai/config.json",
   // Software Factory — runs fully locally on Ollama by default (no cloud account/API key).
-  // Prerequisites: `ollama serve` running and the model pulled: `ollama pull qwen2.5-coder:14b`
+  // Prerequisites: `ollama serve` running and the model pulled: `ollama pull qwen3:8b`
   // OpenCode probes http://127.0.0.1:11434 and discovers pulled *completion* models as ollama/<name>.
-  "model": "ollama/qwen2.5-coder:14b",
+  "model": "ollama/qwen3:8b",
   "default_agent": "planner",
   "instructions": ["AGENTS.md", "DOMAIN.md"],
   "skills": {
@@ -22,7 +22,7 @@
         "baseURL": "http://127.0.0.1:11434/v1"
       },
       "models": {
-        "qwen2.5-coder:14b": {
+        "qwen3:8b": {
           "name": "Qwen2.5 Coder 14B (local)",
           "limit": { "context": 8192, "output": 4096 }
         }
