@@ -149,6 +149,7 @@ def stage_intake(run: Run, spec_path: Path):
     if run.mode == "live":
         # The stub above is only a safety net: in live mode the spec-analyst agent
         # must actually read the spec and write substantive requirements.
+        req_before = hashlib.sha256((run.dir / "requirements.md").read_bytes()).hexdigest()
         run.call_agent("spec-analyst",
             f"Run {run.run_id}: FIRST read the spec file at {spec_path} with your read tool. "
             f"Then OVERWRITE {run.dir/'requirements.md'} with: numbered requirements (REQ-1..) covering ALL rules in the spec, "
@@ -156,6 +157,8 @@ def stage_intake(run: Run, spec_path: Path):
             "and a heading 'Ambiguities / questions for human' listing ONLY genuine ambiguities (e.g. how optional coverages are selected/priced, "
             "sum-insured API units, installment status/retry semantics) or '- none'. "
             "Money is integer cents; installment remainder cents go to the FIRST installment per spec. Reply one-paragraph summary.")
+        if hashlib.sha256((run.dir / "requirements.md").read_bytes()).hexdigest() == req_before:
+            raise RuntimeError("spec-analyst did not overwrite requirements.md (agent may have emitted tool-call text instead of using tools — check model tool-calling support)")
         new_text = (run.dir / "requirements.md").read_text(encoding="utf-8", errors="ignore")
         ids = list(dict.fromkeys(re.findall(r"\bAC-\d+\b", new_text)))
         if ids:
@@ -197,14 +200,15 @@ def stage_design(run: Run):
         "- ADR-2: mocked payment provider behind an interface; audit record per payment/policy change.\n")
     if run.mode == "live":
         spec_path = run.state.get("spec_relative", "")
+        design_before = hashlib.sha256((run.dir / "design.md").read_bytes()).hexdigest()
         run.call_agent("designer",
             f"Run {run.run_id}: FIRST read {(run.dir/'requirements.md')} and the spec at {spec_path} with your read tool. "
             f"Then OVERWRITE {run.dir/'design.md'} with a concrete design: stack choice (Go OR TypeScript/NestJS) WITH rationale, "
             "architecture/modules, data model, API contract (endpoints, request/response incl. money units in cents), "
             "premium/installment calculation rules, mocked payment provider design, audit trail design, ADR-style decisions with trade-offs, "
             "and open questions. Reply one-paragraph summary.")
-        if not (run.dir / "design.md").exists() or len((run.dir / "design.md").read_text(errors="ignore")) < 200:
-            raise RuntimeError("designer produced no substantive design.md in live mode")
+        if hashlib.sha256((run.dir / "design.md").read_bytes()).hexdigest() == design_before:
+            raise RuntimeError("designer did not overwrite design.md (stub unchanged; agent may have emitted tool-call text instead of using tools — check model tool-calling support). Refusing to present stub design at human gate.")
     req_text = (run.dir / "requirements.md").read_text().lower()
     plat = Path(run.state["worktree"]) / "platform" if run.state.get("worktree") else ROOT / "platform"
     greenfield = not (plat.exists() and any(p.is_file() and p.name != ".gitkeep" for p in plat.rglob("*")))
@@ -231,12 +235,15 @@ def stage_plan(run: Run):
     (run.dir / "plan.md").write_text("# Plan\n" + "\n".join(f"- {t['id']}: {t['title']}" for t in tasks) + "\n")
     (run.dir / "allowlist.txt").write_text("platform/\n")
     if run.mode == "live":
+        plan_before = hashlib.sha256((run.dir / "plan.md").read_bytes()).hexdigest()
         run.call_agent("planner",
             f"Run {run.run_id}: FIRST read {(run.dir/'design.md')} and {(run.dir/'requirements.md')} with your read tool. "
             f"Then OVERWRITE {run.dir/'plan.md'} with ordered atomic tasks (testable outcome per task, dependencies, AC ids covered) "
             f"and WRITE {run.dir/'tasks.json'} as a JSON array of objects with keys id,title,depends_on,acceptance_criteria,files. "
             "Cover scaffolding, config loading, accounts, quotes/premium math, policies, installments, mocked payments, audit, OpenAPI, one-command start, tests. "
             "Reply one-paragraph summary.")
+        if hashlib.sha256((run.dir / "plan.md").read_bytes()).hexdigest() == plan_before:
+            raise RuntimeError("planner did not overwrite plan.md (stub unchanged; agent may have emitted tool-call text instead of using tools)")
         try:
             parsed = json.loads((run.dir / "tasks.json").read_text())
             if isinstance(parsed, list) and parsed:

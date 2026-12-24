@@ -144,6 +144,20 @@ class TestFactory(unittest.TestCase):
         self.assertEqual(run.state["acceptance_criteria"], ["AC-1", "AC-2"])
         self.assertTrue(any("optional coverages" in a for a in run.state["ambiguities"]))
 
+    def test_live_designer_no_write_is_failure(self):
+        import runner as runner_mod
+        run = runner_mod.Run.__new__(runner_mod.Run)
+        run.run_id = "test-design-nowrite"; run.mode = "live"; run.cfg = {}; run.pipeline = {}
+        run.risk = "normal"; run.worktree_flag = False
+        run.dir = ROOT / "trail" / "runs" / "test-design-nowrite"; run.dir.mkdir(parents=True, exist_ok=True)
+        run.state_path = run.dir / "state.json"
+        run.state = {"cost_usd": 0.0, "tokens": 0, "history": [], "retries": 0, "spec_relative": "specs/part2-platform-specification.md"}
+        (run.dir / "requirements.md").write_text("# Requirements\n- AC-1: x\n")
+        run.call_agent = lambda agent, prompt: '{"name":"read","arguments":{}}'  # emits text, writes nothing
+        run.audit = lambda *a, **k: None
+        with self.assertRaises(RuntimeError):
+            runner_mod.stage_design(run)
+
     def test_retrieval(self):
         sys.path.insert(0, str(ROOT / "factory"))
         from tools.retrieve import retrieve
