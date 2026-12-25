@@ -103,8 +103,16 @@ class Run:
         print(f"\n▶ agent '{agent}' ({model or 'agent default'}) starting in {cwd} … (streaming below; local models can take minutes on CPU)", flush=True)
         started = time.time()
         out_parts = []
+        env = dict(os.environ)
+        if agent == "coder":
+            # Worktrees may have no git identity; inject env so plain `git commit` works
+            # (env-prefixed shell commands would not match the coder's allowlist patterns).
+            env.setdefault("GIT_AUTHOR_NAME", "Factory Bot")
+            env.setdefault("GIT_AUTHOR_EMAIL", "factory@example.com")
+            env.setdefault("GIT_COMMITTER_NAME", "Factory Bot")
+            env.setdefault("GIT_COMMITTER_EMAIL", "factory@example.com")
         with log_path.open("w", encoding="utf-8") as log:
-            proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE,
+            proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, env=env,
                                     stderr=subprocess.STDOUT, text=True, bufsize=1)
             assert proc.stdout is not None
             for line in proc.stdout:
@@ -309,17 +317,30 @@ def stage_implementation(run: Run):
         plat = Path(run.state["worktree"]) / "platform" if run.state.get("worktree") else ROOT / "platform"
         tasks = _plan_tasks(run)
         print(f"implementation: {len(tasks)} task(s); invoking coder per task", flush=True)
+        # Local (non-global) git identity in the worktree/repo so commits never prompt/fail.
+        try:
+            ident = subprocess.run(["git", "-C", str(plat.parent), "config", "user.email"],
+                                   capture_output=True, text=True, timeout=15)
+            if ident.returncode != 0 or not ident.stdout.strip():
+                for k, v in (("user.name", "Factory Bot"), ("user.email", "factory@example.com")):
+                    subprocess.run(["git", "-C", str(plat.parent), "config", k, v], capture_output=True, timeout=15)
+        except Exception:
+            pass
         for task in tasks:
             before = _platform_snapshot(plat)
-            run.call_agent("coder", f"Run {run.run_id}: FIRST read {rel}/spec.md, {rel}/requirements.md, {rel}/design.md and {rel}/plan.md with your read tool. "
-                                    f"Then implement ONLY task {task.get('id')}: {task.get('title')} (acceptance criteria: {task.get('acceptance_criteria')}). "
-                                    "CRITICAL: your chat text is NOT implementation. You MUST use your write/edit tools to create the actual files under platform/ "
-                                    "for THIS task, then commit them (git add platform && git commit), then verify with git status that platform/ changed. "
-                                    "Do not output code blocks as your answer and do not end your turn until the files exist on disk. "
-                                    "Reply with a one-paragraph summary listing the files you created.")
-            after = _platform_snapshot(plat)
-            if after == before:
-                raise RuntimeError(f"coder produced NO file changes for task {task.get('id')} ({task.get('title')}) under {plat} — agent replied with text instead of using write/edit tools. See agent-coder.log")
+            for attempt in (1, 2):
+                retry_note = (" This is a RETRY: the previous attempt created no files. Your FIRST action must be a write tool call creating a file under platform/."
+                              if attempt == 2 else "")
+                run.call_agent("coder", f"Run {run.run_id}: read {rel}/plan.md and {rel}/requirements.md with your read tool (read {rel}/spec.md or {rel}/design.md only if needed for this task). "
+                                        f"Then implement ONLY task {task.get('id')}: {task.get('title')} (acceptance criteria: {task.get('acceptance_criteria')}). "
+                                        "CRITICAL: your chat text is NOT implementation. You MUST use your write/edit tools to create the actual files under platform/ "
+                                        "for THIS task, then commit with plain `git add platform` and `git commit` (git identity is already configured — do not run git config). "
+                                        "Do not output code blocks as your answer and do not end your turn until the files exist on disk. "
+                                        f"Reply with a one-paragraph summary listing the files you created.{retry_note}")
+                if _platform_snapshot(plat) != before:
+                    break
+            else:
+                raise RuntimeError(f"coder produced NO file changes for task {task.get('id')} ({task.get('title')}) under {plat} after 2 attempts — agent replied with text instead of using write/edit tools. See agent-coder.log")
         run.call_agent("test-engineer", f"Run {run.run_id}: FIRST read {rel}/requirements.md with your read tool. "
                                         f"Write tests for every acceptance criterion under platform/, and update {rel}/acceptance-map.md mapping each AC-n to test evidence.")
         staged_map = sd / "acceptance-map.md"
