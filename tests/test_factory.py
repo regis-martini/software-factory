@@ -163,6 +163,18 @@ class TestFactory(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             runner_mod.stage_design(run)
 
+    def test_ambiguity_request_changes_goes_to_design(self):
+        rid = "test-amb-reqchg"
+        shutil.rmtree(ROOT / "trail" / "runs" / rid, ignore_errors=True)
+        r = run_cli("run", "--ticket", "examples/ambiguous-ticket.md", "--dry-run", "--run-id", rid)
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        req = ROOT / "trail" / "runs" / rid / "requirements.md"
+        req.write_text(req.read_text() + "\n## Human answers\n- Refund calculated by billing; notice 30 days.\n")
+        r2 = run_cli("run", "--resume", rid, "--human", "request-changes", "--human-id", "tester")
+        self.assertEqual(r2.returncode, 3, r2.stdout + r2.stderr)  # pauses again, at the next gate
+        state = json.loads((ROOT / "trail" / "runs" / rid / "state.json").read_text())
+        self.assertEqual(state["gate"], "design")  # designer stage ran and read the edited requirements
+
     def test_retrieval(self):
         sys.path.insert(0, str(ROOT / "factory"))
         from tools.retrieve import retrieve

@@ -342,6 +342,9 @@ def gate_packet(run: Run, gate: str):
     editable = EDITABLE_AT_GATE.get(gate)
     packet = [f"# Human gate packet — {run_id(run)} ({gate})", "",
               "## Decision needed", f"Gate: {gate}. Respond: approve | reject | request-changes",
+              "- approve = my written answers/edits are accepted; proceed to the next stage (use this after answering questions).",
+              "- reject = close this run (trail preserved).",
+              "- request-changes = I edited artifacts and want the consuming stage re-run (ambiguity→design, design→plan, pre-merge→implementation).",
               ("File to edit before resuming: " + str(run.dir / editable) +
                (" — add your answers under 'Ambiguities / questions for human'." if gate == "ambiguity"
                 else " — amend decisions/trade-offs directly.")) if editable else
@@ -516,8 +519,14 @@ def main(argv=None):
             run.state["status"] = "running"; run.save()
             spec_rel = run.state.get("spec_relative", "")
             spec_path = (ROOT / spec_rel) if spec_rel else None
-            start = STAGES.index("implementation") if gate in ("pre_merge", "escalation") else STAGES.index("design") + 1
-            return execute(run, spec_path, start=start)
+            # Route back to the stage that consumes the human's edits (never re-run the
+            # producing agent, which would overwrite them):
+            #   ambiguity edits (requirements.md) -> designer reads them next
+            #   design edits (design.md)          -> planner reads them next
+            #   pre-merge/escalation              -> implementation loop
+            start = {"pre_merge": "implementation", "escalation": "implementation",
+                     "ambiguity": "design", "design": "plan"}.get(gate, "implementation")
+            return execute(run, spec_path, start=STAGES.index(start))
         # approve
         run.state["status"] = "running"; run.save()
         spec_rel = run.state.get("spec_relative", "")
