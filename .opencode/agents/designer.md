@@ -3,6 +3,9 @@ description: Produces architecture/design artifacts and ADR-style decisions from
 mode: primary
 model: ollama/qwen3:8b
 permissions:
+  - action: external_directory
+    resource: "*"
+    effect: allow
   - action: "*"
     resource: "*"
     effect: deny

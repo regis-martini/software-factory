@@ -3,6 +3,9 @@ description: Appends decisions, gate outcomes and agent/human attribution to the
 mode: subagent
 model: ollama/qwen3:8b
 permissions:
+  - action: external_directory
+    resource: "*"
+    effect: allow
   - action: "*"
     resource: "*"
     effect: deny

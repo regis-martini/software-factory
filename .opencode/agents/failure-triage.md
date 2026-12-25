@@ -3,6 +3,9 @@ description: Classifies failures (ambiguous spec, test loop, off-track agent, bu
 mode: subagent
 model: ollama/qwen3:8b
 permissions:
+  - action: external_directory
+    resource: "*"
+    effect: allow
   - action: "*"
     resource: "*"
     effect: deny

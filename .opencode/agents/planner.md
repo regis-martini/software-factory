@@ -3,6 +3,9 @@ description: Decomposes approved design into atomic, ordered, dependency-aware t
 mode: primary
 model: ollama/qwen3:8b
 permissions:
+  - action: external_directory
+    resource: "*"
+    effect: allow
   - action: "*"
     resource: "*"
     effect: deny

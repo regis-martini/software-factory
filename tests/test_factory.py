@@ -114,8 +114,10 @@ class TestFactory(unittest.TestCase):
         run.risk = "normal"; run.worktree_flag = False
         run.dir = ROOT / "trail" / "runs" / "test-nocode"; run.dir.mkdir(parents=True, exist_ok=True)
         run.state_path = run.dir / "state.json"
-        run.state = {"cost_usd": 0.0, "tokens": 0, "history": [], "retries": 0}
+        wt = run.dir / "worktree"; (wt / "platform").mkdir(parents=True, exist_ok=True)
+        run.state = {"cost_usd": 0.0, "tokens": 0, "history": [], "retries": 0, "worktree": str(wt), "spec_relative": ""}
         (run.dir / "plan.md").write_text("plan"); (run.dir / "design.md").write_text("design")
+        (run.dir / "requirements.md").write_text("# R\n- AC-1: x\n")
         run.call_agent = lambda agent, prompt: "text only, no files"
         run.audit = lambda *a, **k: None
         with self.assertRaises(RuntimeError):

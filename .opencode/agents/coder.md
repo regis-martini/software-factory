@@ -3,6 +3,9 @@ description: Implements planned tasks in platform/, one commit per task. The onl
 mode: primary
 model: ollama/qwen3:8b
 permissions:
+  - action: external_directory
+    resource: "*"
+    effect: allow
   - action: "*"
     resource: "*"
     effect: deny

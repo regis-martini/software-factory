@@ -3,6 +3,9 @@ description: Read-only review of the diff: correctness, security, regressions, m
 mode: subagent
 model: ollama/qwen3:8b
 permissions:
+  - action: external_directory
+    resource: "*"
+    effect: allow
   - action: "*"
     resource: "*"
     effect: deny

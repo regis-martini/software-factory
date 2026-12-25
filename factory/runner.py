@@ -93,7 +93,12 @@ class Run:
         cmd = [exe, "run", "--agent", agent]
         if model: cmd += ["--model", model]
         cmd += [prompt]
-        cwd = Path(self.state["worktree"]) if self.state.get("worktree") else ROOT
+        # cwd by role: analysis/planning agents work on main-repo artifacts (spec, trail/runs)
+        # so they run from ROOT; implementation/review agents work in the isolated worktree.
+        if agent in ("coder", "test-engineer", "reviewer") and self.state.get("worktree"):
+            cwd = Path(self.state["worktree"])
+        else:
+            cwd = ROOT
         log_path = self.dir / f"agent-{agent}.log"
         print(f"\n▶ agent '{agent}' ({model or 'agent default'}) starting in {cwd} … (streaming below; local models can take minutes on CPU)", flush=True)
         started = time.time()
@@ -253,19 +258,39 @@ def stage_plan(run: Run):
             pass  # keep stub plan; coder still gets design+requirements paths and must flag gaps
     run.audit("plan", "planner", "wrote plan", "plan.md,tasks.json")
 
+def _stage_inputs(run: Run) -> Path:
+    """Copy run artifacts into the agent workspace (.factory/<run-id>/) so worktree-cwd
+    agents can read them without external_directory access to the main repo."""
+    base = Path(run.state["worktree"]) if run.state.get("worktree") else ROOT
+    stage_dir = base / ".factory" / run.run_id
+    stage_dir.mkdir(parents=True, exist_ok=True)
+    for name in ("requirements.md", "design.md", "plan.md", "tasks.json", "analysis.md"):
+        src = run.dir / name
+        if src.exists():
+            shutil.copyfile(src, stage_dir / name)
+    spec_rel = run.state.get("spec_relative", "")
+    if spec_rel and (ROOT / spec_rel).exists():
+        shutil.copyfile(ROOT / spec_rel, stage_dir / "spec.md")
+    return stage_dir
+
 def stage_implementation(run: Run):
     if run.mode == "live":
-        run.call_agent("coder", f"Run {run.run_id}: FIRST read these files with your read tool: spec={run.state.get('spec_relative','')}, "
-                                f"requirements={(run.dir/'requirements.md')}, design={(run.dir/'design.md')}, plan={(run.dir/'plan.md')}. "
-                                f"Then implement the plan ({(run.dir/'plan.md').read_text()[:3000]}) only under platform/, one commit per task. "
+        sd = _stage_inputs(run)
+        rel = f".factory/{run.run_id}"
+        run.call_agent("coder", f"Run {run.run_id}: FIRST read these files with your read tool (relative to your working directory): "
+                                f"{rel}/spec.md, {rel}/requirements.md, {rel}/design.md, {rel}/plan.md. "
+                                f"Then implement the plan in {rel}/plan.md only under platform/, one commit per task. "
                                 "Create/edit the actual files under platform/ with your tools NOW (do not just describe them or emit tool-call JSON as text). "
                                 "When done, reply with a one-paragraph summary of files created.")
         plat = Path(run.state["worktree"]) / "platform" if run.state.get("worktree") else ROOT / "platform"
         created = [p for p in plat.rglob("*") if p.is_file() and p.name != ".gitkeep"] if plat.exists() else []
         if not created:
             raise RuntimeError(f"coder produced NO files under {plat} — treating as implementation failure (agent may have only emitted text). See agent-coder.log")
-        run.call_agent("test-engineer", f"Run {run.run_id}: write tests for every acceptance criterion in "
-                                        f"{(run.dir/'requirements.md').read_text()}; update acceptance-map.md with evidence.")
+        run.call_agent("test-engineer", f"Run {run.run_id}: FIRST read {rel}/requirements.md with your read tool. "
+                                        f"Write tests for every acceptance criterion under platform/, and update {rel}/acceptance-map.md mapping each AC-n to test evidence.")
+        staged_map = sd / "acceptance-map.md"
+        if staged_map.exists():
+            shutil.copyfile(staged_map, run.dir / "acceptance-map.md")
     else:
         (run.dir / "implementation-notes.md").write_text(
             "# Implementation (dry-run)\nNo platform/ changes were made. In --live mode coder+test-engineer run here.\n")
@@ -273,8 +298,9 @@ def stage_implementation(run: Run):
               "platform/" if run.mode == "live" else "implementation-notes.md")
 
 def stage_verification(run: Run) -> bool:
+    gate_root = Path(run.state["worktree"]) if run.state.get("worktree") else ROOT
     r = subprocess.run([sys.executable, str(ROOT / "factory" / "quality_gates.py"),
-                        "--run-dir", str(run.dir), "--root", str(ROOT)],
+                        "--run-dir", str(run.dir), "--root", str(gate_root)],
                        capture_output=True, text=True, timeout=1200)
     ok = r.returncode == 0
     run.audit("verification", "quality-gatekeeper", "ran quality gates",
@@ -287,8 +313,13 @@ def stage_verification(run: Run) -> bool:
 
 def stage_review(run: Run) -> bool:
     if run.mode == "live":
-        run.call_agent("reviewer", f"Review run {run.run_id} diff per factory/.opencode agents/reviewer.md; "
-                                   f"write {(run.dir/'review.md')}.")
+        sd = _stage_inputs(run)
+        rel = f".factory/{run.run_id}"
+        out = run.call_agent("reviewer", f"Review run {run.run_id}: read {rel}/requirements.md and {rel}/design.md, inspect the diff (git diff HEAD) in your working directory, "
+                                         "and reply with your full structured findings report (severity-ordered). Do not edit files; the runner saves your reply as review.md.")
+        # Reviewer is read-only (edit denied): persist its reply ourselves if it didn't write the file.
+        if not (run.dir / "review.md").exists() or "dry-run stub" in (run.dir / "review.md").read_text(errors="ignore"):
+            (run.dir / "review.md").write_text(out or "# Review\n(empty reviewer output)\n")
     else:
         (run.dir / "review.md").write_text("# Review (dry-run stub)\nNo findings (dry-run). Live mode invokes reviewer subagent.\n")
     text = (run.dir / "review.md").read_text(errors="ignore")

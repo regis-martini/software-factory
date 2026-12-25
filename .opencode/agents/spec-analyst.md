@@ -3,6 +3,9 @@ description: Parses incoming spec/ticket into structured requirements, ambiguiti
 mode: primary
 model: ollama/qwen3:8b
 permissions:
+  - action: external_directory
+    resource: "*"
+    effect: allow
   - action: "*"
     resource: "*"
     effect: deny

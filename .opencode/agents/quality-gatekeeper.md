@@ -3,6 +3,9 @@ description: Runs executable quality gates (tests, lint, types, acceptance mappi
 mode: subagent
 model: ollama/qwen3:8b
 permissions:
+  - action: external_directory
+    resource: "*"
+    effect: allow
   - action: "*"
     resource: "*"
     effect: deny

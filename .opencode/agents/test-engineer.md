@@ -3,6 +3,9 @@ description: Writes/updates tests derived from acceptance criteria, before or al
 mode: primary
 model: ollama/qwen3:8b
 permissions:
+  - action: external_directory
+    resource: "*"
+    effect: allow
   - action: "*"
     resource: "*"
     effect: deny
