@@ -336,10 +336,17 @@ def triage(run: Run, why: str):
               gate_outcome="escalated", rationale=why)
     run.state["status"] = "awaiting_human"; run.state["gate"] = "escalation"; run.save()
 
+EDITABLE_AT_GATE = {"ambiguity": "requirements.md", "design": "design.md"}
+
 def gate_packet(run: Run, gate: str):
+    editable = EDITABLE_AT_GATE.get(gate)
     packet = [f"# Human gate packet — {run_id(run)} ({gate})", "",
               "## Decision needed", f"Gate: {gate}. Respond: approve | reject | request-changes",
-              "Resume with: ./factory-run run --resume <run-id> --human <decision> --human-id <you>", "",
+              ("File to edit before resuming: " + str(run.dir / editable) +
+               (" — add your answers under 'Ambiguities / questions for human'." if gate == "ambiguity"
+                else " — amend decisions/trade-offs directly.")) if editable else
+              "File to edit before resuming: (none required — review evidence below, then approve/reject/request-changes)",
+              "Resume with: ./factory-run run --resume <run-id> --human <decision> --human-id <you> [--live if the run is live]", "",
               "## Quality gate", (run.dir / "quality-gate.json").read_text()[:3000] if (run.dir / "quality-gate.json").exists() else "(not run yet)", "",
               "## Review", (run.dir / "review.md").read_text()[:3000] if (run.dir / "review.md").exists() else "(not run yet)", "",
               "## Diff (git status/diff-stat)", "```"]
@@ -362,9 +369,16 @@ def pause_code(run: Run, gate: str) -> int:
     gate_packet(run, gate)
     print(f"PAUSED at human gate ({gate}). Run: {run.run_id}")
     print(f"Evidence: {run.dir}/gate-packet.md")
+    editable = EDITABLE_AT_GATE.get(gate)
+    if editable:
+        hint = ("add your answers under 'Ambiguities / questions for human'" if gate == "ambiguity"
+                else "amend decisions/trade-offs directly")
+        print(f"✏️  EDIT BEFORE RESUMING: {run.dir / editable}  ({hint})")
+    else:
+        print("✏️  EDIT BEFORE RESUMING: (no file edit required — review the evidence, then decide)")
     if gate == "ambiguity":
         print("Question(s) for human:\n" + "\n".join(f"- {a}" for a in run.state.get("ambiguities", [])))
-    print(f"Resume: ./factory-run run --resume {run.run_id} --human approve|reject|request-changes --human-id <you>")
+    print(f"Resume: ./factory-run run --resume {run.run_id} --human approve|reject|request-changes --human-id <you> [--live if the run is live]")
     return 3
 
 def execute(run: Run, spec_path: Path | None, start: int = 0) -> int:
