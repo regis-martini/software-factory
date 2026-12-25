@@ -175,6 +175,16 @@ class TestFactory(unittest.TestCase):
         state = json.loads((ROOT / "trail" / "runs" / rid / "state.json").read_text())
         self.assertEqual(state["gate"], "design")  # designer stage ran and read the edited requirements
 
+    def test_plan_tasks_parsed_from_plan_md(self):
+        import runner as runner_mod
+        run = runner_mod.Run.__new__(runner_mod.Run)
+        run.dir = ROOT / "trail" / "runs" / "test-live-intake"
+        (run.dir / "plan.md").write_text("# Plan\n## Scaffolding\n1. Init project structure\n2. Load config\n## Accounts\n3. Create account\n")
+        (run.dir / "tasks.json").write_text(json.dumps([{"id": "T-1", "title": "Implement AC-1"}]))  # stub -> ignored
+        tasks = runner_mod._plan_tasks(run)
+        self.assertEqual([t["title"] for t in tasks],
+                         ["Scaffolding: Init project structure", "Scaffolding: Load config", "Accounts: Create account"])
+
     def test_retrieval(self):
         sys.path.insert(0, str(ROOT / "factory"))
         from tools.retrieve import retrieve

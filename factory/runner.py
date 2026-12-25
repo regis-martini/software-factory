@@ -273,19 +273,53 @@ def _stage_inputs(run: Run) -> Path:
         shutil.copyfile(ROOT / spec_rel, stage_dir / "spec.md")
     return stage_dir
 
+def _plan_tasks(run: Run):
+    """Tasks from tasks.json if the planner really wrote it (non-stub titles), else parsed
+    from plan.md section/numbered headings, else a single whole-plan task."""
+    tj = run.dir / "tasks.json"
+    if tj.exists():
+        try:
+            parsed = json.loads(tj.read_text())
+            if isinstance(parsed, list) and parsed and not all(re.fullmatch(r"Implement AC-\d+", str(t.get("title", ""))) for t in parsed if isinstance(t, dict)):
+                return parsed
+        except Exception:
+            pass
+    plan = (run.dir / "plan.md").read_text(errors="ignore") if (run.dir / "plan.md").exists() else ""
+    tasks, section = [], ""
+    for ln in plan.splitlines():
+        m = re.match(r"^##\s+(.+)$", ln)
+        if m:
+            section = m.group(1).strip(); continue
+        m = re.match(r"^\d+\.\s+(.+)$", ln)
+        if m:
+            tasks.append({"id": f"T-{len(tasks)+1}", "title": (f"{section}: " if section else "") + m.group(1).strip(),
+                          "depends_on": [], "acceptance_criteria": [], "files": ["platform/"]})
+    return tasks[:15] or [{"id": "T-1", "title": "Implement the plan in plan.md", "depends_on": [], "acceptance_criteria": [], "files": ["platform/"]}]
+
+def _platform_snapshot(plat: Path):
+    if not plat.exists():
+        return {}
+    return {str(p.relative_to(plat)): hashlib.sha256(p.read_bytes()).hexdigest()[:12]
+            for p in plat.rglob("*") if p.is_file() and p.name != ".gitkeep"}
+
 def stage_implementation(run: Run):
     if run.mode == "live":
         sd = _stage_inputs(run)
         rel = f".factory/{run.run_id}"
-        run.call_agent("coder", f"Run {run.run_id}: FIRST read these files with your read tool (relative to your working directory): "
-                                f"{rel}/spec.md, {rel}/requirements.md, {rel}/design.md, {rel}/plan.md. "
-                                f"Then implement the plan in {rel}/plan.md only under platform/, one commit per task. "
-                                "Create/edit the actual files under platform/ with your tools NOW (do not just describe them or emit tool-call JSON as text). "
-                                "When done, reply with a one-paragraph summary of files created.")
         plat = Path(run.state["worktree"]) / "platform" if run.state.get("worktree") else ROOT / "platform"
-        created = [p for p in plat.rglob("*") if p.is_file() and p.name != ".gitkeep"] if plat.exists() else []
-        if not created:
-            raise RuntimeError(f"coder produced NO files under {plat} — treating as implementation failure (agent may have only emitted text). See agent-coder.log")
+        tasks = _plan_tasks(run)
+        print(f"implementation: {len(tasks)} task(s); invoking coder per task", flush=True)
+        for task in tasks:
+            before = _platform_snapshot(plat)
+            run.call_agent("coder", f"Run {run.run_id}: FIRST read {rel}/spec.md, {rel}/requirements.md, {rel}/design.md and {rel}/plan.md with your read tool. "
+                                    f"Then implement ONLY task {task.get('id')}: {task.get('title')} (acceptance criteria: {task.get('acceptance_criteria')}). "
+                                    "CRITICAL: your chat text is NOT implementation. You MUST use your write/edit tools to create the actual files under platform/ "
+                                    "for THIS task, then commit them (git add platform && git commit), then verify with git status that platform/ changed. "
+                                    "Do not output code blocks as your answer and do not end your turn until the files exist on disk. "
+                                    "Reply with a one-paragraph summary listing the files you created.")
+            after = _platform_snapshot(plat)
+            if after == before:
+                raise RuntimeError(f"coder produced NO file changes for task {task.get('id')} ({task.get('title')}) under {plat} — agent replied with text instead of using write/edit tools. See agent-coder.log")
         run.call_agent("test-engineer", f"Run {run.run_id}: FIRST read {rel}/requirements.md with your read tool. "
                                         f"Write tests for every acceptance criterion under platform/, and update {rel}/acceptance-map.md mapping each AC-n to test evidence.")
         staged_map = sd / "acceptance-map.md"
