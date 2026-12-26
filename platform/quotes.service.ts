@@ -1,6 +1,5 @@
 // platform/quotes.service.ts
-
-import { Product } from '../products';
+import { ProductConfig } from './products';
 
 export interface Quote {
   id: string;
@@ -12,27 +11,35 @@ export interface Quote {
 }
 
 export class QuoteService {
-  constructor(private products: Product[]) {}
+  constructor(private readonly products: ProductConfig[]) {}
 
-  generateQuote(sumInsured: number, ratePerThousand: number, minPremium: number): Quote {
-    // Validate sum insured range (€10,000–€200,000)
-    if (sumInsured < 1000000 || sumInsured > 20000000) {
-      throw new Error('Sum insured must be between €10,000 and €200,000');
+  generateQuote(sumInsuredEuros: number, startDate: Date, endDate: Date): Quote {
+    // Convert euros to cents
+    const sumInsuredCents = sumInsuredEuros * 100;
+
+    // Find applicable product config
+    const product = this.products.find(p => 
+      p.startDate <= startDate && p.endDate >= endDate
+    );
+
+    if (!product) {
+      throw new Error('No matching product configuration');
     }
 
-    // Calculate premium
-    const basePremium = Math.round((sumInsured / 1000) * ratePerThousand);
-    const annualPremium = Math.max(basePremium, minPremium);
+    // Calculate premium using domain rules
+    const ratePerThousand = product.ratePerThousand;
+    const calculatedPremium = Math.max(
+      Math.round((sumInsuredCents / 1000) * ratePerThousand),
+      product.minAnnualPremium
+    );
 
-    // Set term dates (today to today + 90 days)
-    const startDate = new Date();
-    const endDate = new Date(startDate);
-    endDate.setDate(endDate.getDate() + 90);
+    // Ensure monetary precision (AC-7)
+    const annualPremium = Math.round(calculatedPremium);
 
     return {
-      id: crypto.randomUUID(),
-      sumInsured,
-      annualPremium,
+      id: `quote-${Date.now()}`,
+      sumInsured: sumInsuredCents,
+      annualPremium: annualPremium,
       startDate,
       endDate,
       status: 'ACTIVE'
