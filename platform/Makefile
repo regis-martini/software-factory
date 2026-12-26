@@ -1,18 +1,15 @@
-# Makefile for Home Insurance Platform
-start:
-	@npm run start
-
-start:dev:
-	@npm run start:dev
+GIT_COMMIT := $(shell git rev-parse --short HEAD)
 
 build:
-	@npm run build
+	go build -o platform
 
 test:
-	@npm run test
+	go test -v
 
-test:coverage:
-	@npm run test:coverage
+start:
+	go run main.go
 
-format:
-	@npm run format
+openapi:
+	openapi generate
+
+all: build test start
