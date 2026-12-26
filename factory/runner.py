@@ -314,7 +314,11 @@ def _platform_snapshot(plat: Path):
 def _committed_task_ids(repo: Path):
     """Task ids (T-n) already committed on the worktree branch, parsed from
     commit subjects like 'T-6: Mocked Payment Provider (<run-id>)'. Lets a
-    resumed run skip finished tasks instead of re-invoking the coder for them."""
+    resumed run skip finished tasks instead of re-invoking the coder for them.
+    Guarded by a .git check: without one in `repo` itself, git would walk up
+    to a parent repo and report that repo's tasks (wrong skip)."""
+    if not (repo / ".git").exists():
+        return set()
     try:
         out = subprocess.run(["git", "-C", str(repo), "log", "--format=%s"], capture_output=True, text=True, timeout=30)
     except Exception:
