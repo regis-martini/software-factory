@@ -1,14 +1,14 @@
 openapi: 3.0.0
 info:
-  title: Home-Contents Insurance API
+  title: Home Insurance API
   version: 1.0.0
 servers:
   - url: http://localhost:3000
-    description: Local development server
 paths:
-  /api/policies:
+  /policies:
     post:
       summary: Create a new policy
+      operationId: createPolicy
       requestBody:
         required: true
         content:
@@ -18,59 +18,32 @@ paths:
               properties:
                 accountId:
                   type: string
-                quoteId:
-                  type: string
+                sumInsuredCents:
+                  type: integer
+                ratePerThousand:
+                  type: integer
+                minAnnualPremiumCents:
+                  type: integer
       responses:
         '201':
           description: Policy created
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  policy:
-                    $ref: '#/components/schemas/Policy'
-  /api/cancellations:
+                $ref: '#/components/schemas/Policy'
+  /policies/{id}/cancel:
     post:
       summary: Cancel a policy
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                policyId:
-                  type: string
-                reason:
-                  type: string
+      operationId: cancelPolicy
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
       responses:
         '200':
-          description: Cancellation processed
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  refundAmount:
-                    type: integer
-                  status:
-                    type: string
-  /api/quotes:
-    get:
-      summary: Get all quotes
-      responses:
-        '200':
-          description: Quotes retrieved
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  quotes:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Quote'
+          description: Policy cancelled
 components:
   schemas:
     Policy:
@@ -80,47 +53,27 @@ components:
           type: string
         accountId:
           type: string
-        quoteId:
-          type: string
         startDate:
           type: string
-          format: date-time
         endDate:
           type: string
-          format: date-time
+        sumInsuredCents:
+          type: integer
+        annualPremiumCents:
+          type: integer
         installments:
           type: array
           items:
             type: integer
         status:
           type: string
-        effectiveDate:
-          type: string
-          format: date-time
-    Quote:
-      type: object
-      properties:
-        _id:
-          type: string
-        productId:
-          type: string
-        startDate:
-          type: string
-          format: date-time
-        endDate:
-          type: string
-          format: date-time
-        premium:
+          enum:
+            - ACTIVE
+            - CANCELLED
+            - PENDING_CANCELLATION
+        finalInstallment:
           type: integer
-        status:
-          type: string
-    Account:
-      type: object
-      properties:
-        _id:
-          type: string
-        email:
-          type: string
         createdAt:
           type: string
-          format: date-time
+        updatedAt:
+          type: string
