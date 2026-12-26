@@ -1,34 +1,41 @@
-import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import { Quote, QuoteDocument } from './schemas/quote.schema';
-import { ProductsService } from './products.service';
+// platform/quotes.service.ts
 
-@Injectable()
-export class QuotesService {
-  constructor(
-    @InjectModel(Quote.name) private quoteModel: Model<QuoteDocument>,
-    private productsService: ProductsService,
-  ) {}
+import { Product } from '../products';
 
-  async generateQuote(sumInsured: number, productId: string): Promise<Quote> {
-    const product = await this.productsService.getProduct(productId);
-    const ratePerThousand = product.ratePerThousand;
-    const minPremium = product.minPremium;
-    
-    // Calculate annual premium
-    const basePremium = Math.floor(sumInsured / 1000 * ratePerThousand);
+export interface Quote {
+  id: string;
+  sumInsured: number; // cents
+  annualPremium: number; // cents
+  startDate: Date;
+  endDate: Date;
+  status: 'ACTIVE';
+}
+
+export class QuoteService {
+  constructor(private products: Product[]) {}
+
+  generateQuote(sumInsured: number, ratePerThousand: number, minPremium: number): Quote {
+    // Validate sum insured range (€10,000–€200,000)
+    if (sumInsured < 1000000 || sumInsured > 20000000) {
+      throw new Error('Sum insured must be between €10,000 and €200,000');
+    }
+
+    // Calculate premium
+    const basePremium = Math.round((sumInsured / 1000) * ratePerThousand);
     const annualPremium = Math.max(basePremium, minPremium);
-    
-    // Round to nearest cent (already integer cents)
-    const quote = new this.quoteModel({
+
+    // Set term dates (today to today + 90 days)
+    const startDate = new Date();
+    const endDate = new Date(startDate);
+    endDate.setDate(endDate.getDate() + 90);
+
+    return {
+      id: crypto.randomUUID(),
       sumInsured,
-      productId,
       annualPremium,
-      startDate: new Date(),
-      endDate: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
-    });
-    await quote.save();
-    return quote;
+      startDate,
+      endDate,
+      status: 'ACTIVE'
+    };
   }
 }
