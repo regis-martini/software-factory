@@ -185,6 +185,113 @@ class TestFactory(unittest.TestCase):
         self.assertEqual([t["title"] for t in tasks],
                          ["Scaffolding: Init project structure", "Scaffolding: Load config", "Accounts: Create account"])
 
+
+    def test_coder_shell_not_ask(self):
+        # Headless `opencode run` cannot answer permission "ask"; coder must deny
+        # generic shell (explicit git allows retained) so it uses write/edit tools.
+        lines = (ROOT / ".opencode" / "agents" / "coder.md").read_text().splitlines()
+        self.assertNotIn("effect: ask", "\n".join(lines))
+        for i, ln in enumerate(lines):
+            if ln.strip() == 'resource: "*"' and lines[i - 1].strip().endswith("action: shell"):
+                self.assertIn("effect: deny", lines[i + 1]); break
+        else:
+            self.fail('coder.md has no shell "*" rule')
+        self.assertIn('resource: "git add *"', "\n".join(lines))
+
+    def test_agent_log_appended_not_clobbered(self):
+        import runner as runner_mod
+        from unittest.mock import patch
+        rid = "test-log-append"
+        run = runner_mod.Run.__new__(runner_mod.Run)
+        run.run_id = rid; run.mode = "live"; run.cfg = {}; run.pipeline = {}
+        run.risk = "normal"; run.worktree_flag = False
+        run.dir = ROOT / "trail" / "runs" / rid; shutil.rmtree(run.dir, ignore_errors=True); run.dir.mkdir(parents=True, exist_ok=True)
+        run.state_path = run.dir / "state.json"
+        run.state = {"cost_usd": 0.0, "tokens": 0, "history": [], "retries": 0}
+        with patch.object(runner_mod.shutil, "which", return_value="/bin/true"):
+            run.call_agent("coder", "first prompt")
+            run.call_agent("coder", "second prompt")
+        log = (run.dir / "agent-coder.log").read_text()
+        self.assertEqual(log.count("# agent=coder"), 2)
+        self.assertIn("first prompt", log); self.assertIn("second prompt", log)
+
+    def test_live_coder_prompt_bans_heredocs(self):
+        import runner as runner_mod
+        run = runner_mod.Run.__new__(runner_mod.Run)
+        run.run_id = "test-coder-prompt"; run.mode = "live"; run.cfg = {}; run.pipeline = {}
+        run.risk = "normal"; run.worktree_flag = False
+        run.dir = ROOT / "trail" / "runs" / "test-coder-prompt"; shutil.rmtree(run.dir, ignore_errors=True); run.dir.mkdir(parents=True, exist_ok=True)
+        run.state_path = run.dir / "state.json"
+        wt = run.dir / "worktree"; (wt / "platform").mkdir(parents=True, exist_ok=True)
+        run.state = {"cost_usd": 0.0, "tokens": 0, "history": [], "retries": 0, "worktree": str(wt), "spec_relative": ""}
+        (run.dir / "plan.md").write_text("plan"); (run.dir / "design.md").write_text("design")
+        (run.dir / "requirements.md").write_text("# R\n- AC-1: x\n")
+        prompts = []
+        def fake_agent(agent, prompt):
+            prompts.append(prompt)
+            (wt / "platform" / "probe.txt").write_text("ok")
+            return "ok"
+        run.call_agent = fake_agent
+        run.audit = lambda *a, **k: None
+        runner_mod.stage_implementation(run)
+        self.assertIn("heredoc", prompts[0])
+        self.assertIn("first tool call must be a write", prompts[0])
+
+    def _fake_run(self, rid):
+        import runner as runner_mod
+        run = runner_mod.Run.__new__(runner_mod.Run)
+        run.run_id = rid; run.mode = "live"; run.cfg = {}; run.pipeline = {}
+        run.risk = "normal"; run.worktree_flag = False
+        run.dir = ROOT / "trail" / "runs" / rid; shutil.rmtree(run.dir, ignore_errors=True); run.dir.mkdir(parents=True, exist_ok=True)
+        run.state_path = run.dir / "state.json"
+        wt = run.dir / "worktree"; (wt / "platform").mkdir(parents=True, exist_ok=True)
+        run.state = {"cost_usd": 0.0, "tokens": 0, "history": [], "retries": 0, "worktree": str(wt), "spec_relative": ""}
+        (run.dir / "plan.md").write_text("plan"); (run.dir / "design.md").write_text("design")
+        (run.dir / "requirements.md").write_text("# R\n- AC-1: x\n")
+        run.audit = lambda *a, **k: None
+        return runner_mod, run, wt
+
+    def _git(self, wt, *args):
+        env = dict(__import__("os").environ, GIT_AUTHOR_NAME="T", GIT_AUTHOR_EMAIL="t@t",
+                   GIT_COMMITTER_NAME="T", GIT_COMMITTER_EMAIL="t@t")
+        return subprocess.run(["git", "-C", str(wt), *args], capture_output=True, text=True, env=env, timeout=60)
+
+    def test_resume_skips_committed_tasks_and_autocommits(self):
+        # T-8 failure mode: coder writes files but turn ends before commit, and
+        # resumed runs re-invoke already-committed tasks. Runner must skip
+        # committed T-n and auto-commit platform changes it detects.
+        runner_mod, run, wt = self._fake_run("test-skip-commit")
+        self.assertEqual(self._git(wt, "init", "-q").returncode, 0)
+        (wt / "platform" / ".gitkeep").write_text("")
+        self.assertEqual(self._git(wt, "add", "-A").returncode, 0)
+        self.assertEqual(self._git(wt, "commit", "-qm", "T-1: already done (test-skip-commit)").returncode, 0)
+        self.assertEqual(runner_mod._committed_task_ids(wt), {"T-1"})
+        agents = []
+        def fake_agent(agent, prompt):
+            agents.append(agent)
+            (wt / "platform" / "probe.txt").write_text("ok")  # writes, never commits (truncated-turn simulation)
+            return "ok"
+        run.call_agent = fake_agent
+        runner_mod.stage_implementation(run)
+        self.assertNotIn("coder", agents)  # T-1 skipped: already committed
+
+        # Second scenario: uncommitted task -> runner auto-commits coder's files.
+        runner_mod, run, wt = self._fake_run("test-autocommit")
+        self.assertEqual(self._git(wt, "init", "-q").returncode, 0)
+        (wt / "platform" / ".gitkeep").write_text("")
+        self._git(wt, "add", "-A"); self._git(wt, "commit", "-qm", "init")
+        prompts = []
+        def fake2(agent, prompt):
+            prompts.append(prompt)
+            (wt / "platform" / "probe.txt").write_text("ok")
+            return "ok"
+        run.call_agent = fake2
+        runner_mod.stage_implementation(run)
+        self.assertIn("250 lines", prompts[0])  # small-writes instruction (T-8 truncation fix)
+        log = self._git(wt, "log", "--format=%s").stdout
+        self.assertIn("T-1:", log)  # auto-committed by runner despite coder never committing
+        self.assertEqual(self._git(wt, "status", "--porcelain", "--", "platform").stdout.strip(), "")
+
     def test_retrieval(self):
         sys.path.insert(0, str(ROOT / "factory"))
         from tools.retrieve import retrieve

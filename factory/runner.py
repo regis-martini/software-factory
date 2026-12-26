@@ -111,7 +111,8 @@ class Run:
             env.setdefault("GIT_AUTHOR_EMAIL", "factory@example.com")
             env.setdefault("GIT_COMMITTER_NAME", "Factory Bot")
             env.setdefault("GIT_COMMITTER_EMAIL", "factory@example.com")
-        with log_path.open("w", encoding="utf-8") as log:
+        with log_path.open("a", encoding="utf-8") as log:
+            log.write(f"\n# agent={agent} model={model} cwd={cwd} at={now()} prompt={prompt[:200]!r}\n"); log.flush()
             proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, env=env,
                                     stderr=subprocess.STDOUT, text=True, bufsize=1)
             assert proc.stdout is not None
@@ -310,6 +311,37 @@ def _platform_snapshot(plat: Path):
     return {str(p.relative_to(plat)): hashlib.sha256(p.read_bytes()).hexdigest()[:12]
             for p in plat.rglob("*") if p.is_file() and p.name != ".gitkeep"}
 
+def _committed_task_ids(repo: Path):
+    """Task ids (T-n) already committed on the worktree branch, parsed from
+    commit subjects like 'T-6: Mocked Payment Provider (<run-id>)'. Lets a
+    resumed run skip finished tasks instead of re-invoking the coder for them."""
+    try:
+        out = subprocess.run(["git", "-C", str(repo), "log", "--format=%s"], capture_output=True, text=True, timeout=30)
+    except Exception:
+        return set()
+    return {m.group(1) for ln in out.stdout.splitlines() if (m := re.match(r"^(T-\d+)\b", ln.strip()))}
+
+def _autocommit_task(repo: Path, plat: Path, task, run_id: str):
+    """Runner-side commit safety net: the coder sometimes writes files but its
+    turn ends (truncation/timeout) before git commit. If platform/ has uncommitted
+    changes after the snapshot check passed, commit them deterministically.
+    No-op outside a git worktree (e.g. unit tests with a fake worktree)."""
+    if not (repo / ".git").exists():
+        return
+    try:
+        st = subprocess.run(["git", "-C", str(repo), "status", "--porcelain", "--", "platform"],
+                            capture_output=True, text=True, timeout=30)
+        if st.returncode != 0 or not st.stdout.strip():
+            return
+        env = dict(os.environ, GIT_AUTHOR_NAME="Factory Bot", GIT_AUTHOR_EMAIL="factory@example.com",
+                   GIT_COMMITTER_NAME="Factory Bot", GIT_COMMITTER_EMAIL="factory@example.com")
+        subprocess.run(["git", "-C", str(repo), "add", "platform"], capture_output=True, timeout=60, env=env)
+        msg = f"{task.get('id')}: {task.get('title')} ({run_id})"
+        r = subprocess.run(["git", "-C", str(repo), "commit", "-m", msg], capture_output=True, text=True, timeout=60, env=env)
+        print(f"implementation: auto-commit for {task.get('id')} -> exit {r.returncode}", flush=True)
+    except Exception as e:
+        print(f"implementation: auto-commit for {task.get('id')} skipped ({e})", flush=True)
+
 def stage_implementation(run: Run):
     if run.mode == "live":
         sd = _stage_inputs(run)
@@ -326,7 +358,11 @@ def stage_implementation(run: Run):
                     subprocess.run(["git", "-C", str(plat.parent), "config", k, v], capture_output=True, timeout=15)
         except Exception:
             pass
+        done_ids = _committed_task_ids(plat.parent) if run.state.get("worktree") else set()
         for task in tasks:
+            if task.get("id") in done_ids:
+                print(f"implementation: skipping {task.get('id')} (already committed in worktree)", flush=True)
+                continue
             before = _platform_snapshot(plat)
             for attempt in (1, 2):
                 retry_note = (" This is a RETRY: the previous attempt created no files. Your FIRST action must be a write tool call creating a file under platform/."
@@ -336,11 +372,15 @@ def stage_implementation(run: Run):
                                         "CRITICAL: your chat text is NOT implementation. You MUST use your write/edit tools to create the actual files under platform/ "
                                         "for THIS task, then commit with plain `git add platform` and `git commit` (git identity is already configured — do not run git config). "
                                         "Do not output code blocks as your answer and do not end your turn until the files exist on disk. "
+                                        "Do NOT create files with shell heredocs/redirection/cat/echo/mkdir/touch — your first tool call must be a write tool call creating a file under platform/. "
+                                        "Use shell ONLY for git add/commit after the files exist on disk. "
+                                        "Keep EVERY write small (under ~250 lines): one huge tool call gets truncated and silently discarded — split large files/specs into several smaller files or write in sequential parts. "
                                         f"Reply with a one-paragraph summary listing the files you created.{retry_note}")
                 if _platform_snapshot(plat) != before:
                     break
             else:
                 raise RuntimeError(f"coder produced NO file changes for task {task.get('id')} ({task.get('title')}) under {plat} after 2 attempts — agent replied with text instead of using write/edit tools. See agent-coder.log")
+            _autocommit_task(plat.parent, plat, task, run.run_id)
         run.call_agent("test-engineer", f"Run {run.run_id}: FIRST read {rel}/requirements.md with your read tool. "
                                         f"Write tests for every acceptance criterion under platform/, and update {rel}/acceptance-map.md mapping each AC-n to test evidence.")
         staged_map = sd / "acceptance-map.md"
