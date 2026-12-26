@@ -1,0 +1,115 @@
+openapi: 3.0.0
+info:
+  title: Home Insurance API
+  version: 1.0.0
+paths:
+  /accounts:
+    post:
+      summary: Create account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                firstName: string
+                lastName: string
+                email: string
+                dob: string
+                address: string
+      responses:
+        '201':
+          description: Account created
+  /quotes:
+    post:
+      summary: Generate quote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                sumInsured: integer
+                startDate: string
+                product: string
+      responses:
+        '200':
+          description: Quote generated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  premium: integer
+                  term: string
+  /policies:
+    post:
+      summary: Issue policy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                quoteId: string
+                installments: integer
+      responses:
+        '201':
+          description: Policy issued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  policyId: string
+                  installments: array
+  /payments:
+    post:
+      summary: Process payment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                policyId: string
+                installment: integer
+      responses:
+        '200':
+          description: Payment processed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: string
+                  amount: integer
+  /audit:
+    get:
+      summary: Get audit log
+      parameters:
+        - name: filter
+          in: query
+          description: Filter by entity type
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Audit log retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  entries: array
+                    items:
+                      type: object
+                      properties:
+                        action: string
+                        entity: string
+                        timestamp: string
