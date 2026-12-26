@@ -1,0 +1,75 @@
+# OpenAPI Specification for Policy Service
+openapi: 3.0.0
+info:
+  title: Policy Service API
+  version: 1.0.0
+servers:
+  - url: http://localhost:3000
+paths:
+  /api/policies:
+    post:
+      summary: Issue a new policy
+      operationId: issuePolicy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                accountId:
+                  type: string
+                quoteId:
+                  type: string
+                startDate:
+                  type: string
+                  format: date-time
+      responses:
+        '201':
+          description: Policy created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Policy'
+components:
+  schemas:
+    Policy:
+      type: object
+      properties:
+        id:
+          type: string
+        accountId:
+          type: string
+        quoteId:
+          type: string
+        startDate:
+          type: string
+          format: date-time
+        installments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Installment'
+        status:
+          type: string
+          enum: [
+            'ACTIVE',
+            'CANCELLED'
+          ]
+        createdAt:
+          type: string
+          format: date-time
+    Installment:
+      type: object
+      properties:
+        amountCents:
+          type: integer
+        dueDate:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [
+            'PENDING',
+            'PAID',
+            'FAILED'
+          ]
