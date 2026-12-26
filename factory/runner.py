@@ -294,6 +294,7 @@ def _plan_tasks(run: Run):
         except Exception:
             pass
     plan = (run.dir / "plan.md").read_text(errors="ignore") if (run.dir / "plan.md").exists() else ""
+    plan = plan.replace("\\n", "\n")  # planner sometimes writes literal \n escapes instead of newlines
     tasks, section = [], ""
     for ln in plan.splitlines():
         m = re.match(r"^##\s+(.+)$", ln)
@@ -311,10 +312,13 @@ def _platform_snapshot(plat: Path):
     return {str(p.relative_to(plat)): hashlib.sha256(p.read_bytes()).hexdigest()[:12]
             for p in plat.rglob("*") if p.is_file() and p.name != ".gitkeep"}
 
-def _committed_task_ids(repo: Path):
-    """Task ids (T-n) already committed on the worktree branch, parsed from
-    commit subjects like 'T-6: Mocked Payment Provider (<run-id>)'. Lets a
+def _committed_task_ids(repo: Path, run_id: str = ""):
+    """Task ids (T-n) already committed BY THIS RUN on the worktree branch, parsed
+    from commit subjects like 'T-6: Mocked Payment Provider (<run-id>)'. Lets a
     resumed run skip finished tasks instead of re-invoking the coder for them.
+    Scoped to subjects carrying this run's id: a fresh run's branch is based on a
+    main that may already contain earlier runs' T-n commits — counting those would
+    skip every task and complete vacuously (IP-101 run 20261226-152837 bug).
     Guarded by a .git check: without one in `repo` itself, git would walk up
     to a parent repo and report that repo's tasks (wrong skip)."""
     if not (repo / ".git").exists():
@@ -323,7 +327,12 @@ def _committed_task_ids(repo: Path):
         out = subprocess.run(["git", "-C", str(repo), "log", "--format=%s"], capture_output=True, text=True, timeout=30)
     except Exception:
         return set()
-    return {m.group(1) for ln in out.stdout.splitlines() if (m := re.match(r"^(T-\d+)\b", ln.strip()))}
+    ids = set()
+    for ln in out.stdout.splitlines():
+        m = re.match(r"^(T-\d+)\b", ln.strip())
+        if m and (not run_id or f"({run_id})" in ln):
+            ids.add(m.group(1))
+    return ids
 
 def _autocommit_task(repo: Path, plat: Path, task, run_id: str):
     """Runner-side commit safety net: the coder sometimes writes files but its
@@ -362,7 +371,7 @@ def stage_implementation(run: Run):
                     subprocess.run(["git", "-C", str(plat.parent), "config", k, v], capture_output=True, timeout=15)
         except Exception:
             pass
-        done_ids = _committed_task_ids(plat.parent) if run.state.get("worktree") else set()
+        done_ids = _committed_task_ids(plat.parent, run.run_id) if run.state.get("worktree") else set()
         for task in tasks:
             if task.get("id") in done_ids:
                 print(f"implementation: skipping {task.get('id')} (already committed in worktree)", flush=True)
