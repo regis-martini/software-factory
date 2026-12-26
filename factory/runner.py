@@ -329,9 +329,12 @@ def _committed_task_ids(repo: Path, run_id: str = ""):
         return set()
     ids = set()
     for ln in out.stdout.splitlines():
-        m = re.match(r"^(T-\d+)\b", ln.strip())
+        # 'T-6: ...' (runner auto-commit / plan-parsed tasks) or '6: ...'
+        # (coder commits for tasks.json numeric ids). Both forms map to both
+        # id spellings so either task source matches.
+        m = re.match(r"^(?:T-)?(\d+)[:\s]", ln.strip())
         if m and (not run_id or f"({run_id})" in ln):
-            ids.add(m.group(1))
+            ids.add(m.group(1)); ids.add(f"T-{m.group(1)}")
     return ids
 
 def _autocommit_task(repo: Path, plat: Path, task, run_id: str):

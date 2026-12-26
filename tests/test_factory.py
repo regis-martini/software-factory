@@ -268,11 +268,15 @@ class TestFactory(unittest.TestCase):
         (wt / "platform" / ".gitkeep").write_text("")
         self.assertEqual(self._git(wt, "add", "-A").returncode, 0)
         self.assertEqual(self._git(wt, "commit", "-qm", "T-1: already done (test-skip-commit)").returncode, 0)
-        self.assertEqual(runner_mod._committed_task_ids(wt), {"T-1"})
+        self.assertEqual(runner_mod._committed_task_ids(wt), {"1", "T-1"})
         # Scoped to this run: another run's T-1 commit must not skip our T-1
         # (IP-101 regression: prior run's T-n commits inherited via main).
-        self.assertEqual(runner_mod._committed_task_ids(wt, "test-skip-commit"), {"T-1"})
+        self.assertEqual(runner_mod._committed_task_ids(wt, "test-skip-commit"), {"1", "T-1"})
         self.assertEqual(runner_mod._committed_task_ids(wt, "some-other-run"), set())
+        # Numeric-id commits ('6: ...' from tasks.json-sourced runs) also count.
+        (wt / "platform" / "x.txt").write_text("x"); self._git(wt, "add", "-A")
+        self._git(wt, "commit", "-qm", "6: Cancellation validation (test-skip-commit)")
+        self.assertEqual(runner_mod._committed_task_ids(wt, "test-skip-commit"), {"1", "T-1", "6", "T-6"})
         agents = []
         def fake_agent(agent, prompt):
             agents.append(agent)
