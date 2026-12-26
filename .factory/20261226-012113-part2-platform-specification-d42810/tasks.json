@@ -1,0 +1,244 @@
+[
+  {
+    "id": "T-1",
+    "title": "Implement AC-1",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-1"
+    ],
+    "files": [
+      "platform/"
+    ]
+  },
+  {
+    "id": "T-2",
+    "title": "Implement AC-2",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-2"
+    ],
+    "files": [
+      "platform/"
+    ]
+  },
+  {
+    "id": "T-3",
+    "title": "Implement AC-3",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-3"
+    ],
+    "files": [
+      "platform/"
+    ]
+  },
+  {
+    "id": "T-4",
+    "title": "Implement AC-4",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-4"
+    ],
+    "files": [
+      "platform/"
+    ]
+  },
+  {
+    "id": "T-5",
+    "title": "Implement AC-5",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-5"
+    ],
+    "files": [
+      "platform/"
+    ]
+  },
+  {
+    "id": "T-6",
+    "title": "Implement AC-6",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-6"
+    ],
+    "files": [
+      "platform/"
+    ]
+  },
+  {
+    "id": "T-7",
+    "title": "Implement AC-7",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-7"
+    ],
+    "files": [
+      "platform/"
+    ]
+  },
+  {
+    "id": "T-8",
+    "title": "Implement AC-8",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-8"
+    ],
+    "files": [
+      "platform/"
+    ]
+  },
+  {
+    "id": "T-9",
+    "title": "Implement AC-9",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-9"
+    ],
+    "files": [
+      "platform/"
+    ]
+  },
+  {
+    "id": "T-10",
+    "title": "Implement AC-10",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-10"
+    ],
+    "files": [
+      "platform/"
+    ]
+  },
+  {
+    "id": "T-11",
+    "title": "Implement AC-11",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-11"
+    ],
+    "files": [
+      "platform/"
+    ]
+  },
+  {
+    "id": "T-12",
+    "title": "Implement AC-12",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-12"
+    ],
+    "files": [
+      "platform/"
+    ]
+  },
+  {
+    "id": "T-13",
+    "title": "Implement AC-13",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-13"
+    ],
+    "files": [
+      "platform/"
+    ]
+  },
+  {
+    "id": "T-14",
+    "title": "Implement AC-14",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-14"
+    ],
+    "files": [
+      "platform/"
+    ]
+  },
+  {
+    "id": "T-15",
+    "title": "Implement AC-15",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-15"
+    ],
+    "files": [
+      "platform/"
+    ]
+  },
+  {
+    "id": "T-16",
+    "title": "Implement AC-16",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-16"
+    ],
+    "files": [
+      "platform/"
+    ]
+  },
+  {
+    "id": "T-17",
+    "title": "Implement AC-17",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-17"
+    ],
+    "files": [
+      "platform/"
+    ]
+  },
+  {
+    "id": "T-18",
+    "title": "Implement AC-18",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-18"
+    ],
+    "files": [
+      "platform/"
+    ]
+  },
+  {
+    "id": "T-19",
+    "title": "Implement AC-19",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-19"
+    ],
+    "files": [
+      "platform/"
+    ]
+  },
+  {
+    "id": "T-20",
+    "title": "Implement AC-20",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-20"
+    ],
+    "files": [
+      "platform/"
+    ]
+  },
+  {
+    "id": "T-21",
+    "title": "Implement AC-21",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-21"
+    ],
+    "files": [
+      "platform/"
+    ]
+  },
+  {
+    "id": "T-22",
+    "title": "Implement AC-22",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-22"
+    ],
+    "files": [
+      "platform/"
+    ]
+  }
+]

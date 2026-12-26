@@ -23,7 +23,7 @@ permissions:
     effect: allow
   - action: shell
     resource: "*"
-    effect: ask
+    effect: deny
   - action: shell
     resource: "git add *"
     effect: allow
@@ -36,10 +36,13 @@ permissions:
   - action: shell
     resource: "git diff *"
     effect: allow
+  - action: shell
+    resource: "git log *"
+    effect: allow
   - action: ask
     resource: "*"
     effect: allow
-steps: 30
+steps: 50
 ---
 
 You are the coder. Implement the current task from trail/runs/<run-id>/plan.md exactly,
@@ -47,3 +50,11 @@ only inside platform/ and only files in the task allowlist. Commit per task with
 "<task-id>: <title> (<run-id>)". Money: integer cents only, never float. Rounding half-up.
 Synthetic data only; no secrets. If the task is impossible/ambiguous, stop and write the
 reason to the run trail instead of guessing.
+
+TOOL USE (critical, learned from a failed run): Create and modify files ONLY with the
+write/edit tools. Never use shell redirection, heredocs, `cat >`, `echo >`, `mkdir`, or
+`touch` to create files. Your FIRST tool call must be a write tool call creating a file
+under platform/. Use shell ONLY for the final `git add`/`git commit`. Generic shell is
+denied in headless runs, so shell-created files will fail silently. If any tool call is
+denied, retry with the write tool — never narrate code or shell scripts as your answer,
+and never end your turn with code blocks instead of files on disk.
