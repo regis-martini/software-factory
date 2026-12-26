@@ -1,0 +1,7 @@
+{
+  "type": "mongodb",
+  "url": "mongodb://localhost:27017/insurance",
+  "entities": ["platform/**/*.entity{.ts,.js}"],
+  "synchronize": true,
+  "logging": true
+}

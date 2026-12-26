@@ -1,0 +1,12 @@
+[
+  {
+    "id": "HOME_BASIC",
+    "noticePeriodDays": 14,
+    "cancellationFee": 15000
+  },
+  {
+    "id": "HOME_COMFORT",
+    "noticePeriodDays": 7,
+    "cancellationFee": 25000
+  }
+]

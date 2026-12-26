@@ -1,11 +1,14 @@
 openapi: 3.0.0
 info:
-  title: Home Insurance API
+  title: Home-Contents Insurance API
   version: 1.0.0
+servers:
+  - url: http://localhost:3000
+    description: Local development server
 paths:
-  /accounts:
+  /api/policies:
     post:
-      summary: Create account
+      summary: Create a new policy
       requestBody:
         required: true
         content:
@@ -13,17 +16,23 @@ paths:
             schema:
               type: object
               properties:
-                firstName: string
-                lastName: string
-                email: string
-                dob: string
-                address: string
+                accountId:
+                  type: string
+                quoteId:
+                  type: string
       responses:
         '201':
-          description: Account created
-  /quotes:
+          description: Policy created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  policy:
+                    $ref: '#/components/schemas/Policy'
+  /api/cancellations:
     post:
-      summary: Generate quote
+      summary: Cancel a policy
       requestBody:
         required: true
         content:
@@ -31,85 +40,87 @@ paths:
             schema:
               type: object
               properties:
-                sumInsured: integer
-                startDate: string
-                product: string
+                policyId:
+                  type: string
+                reason:
+                  type: string
       responses:
         '200':
-          description: Quote generated
+          description: Cancellation processed
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  premium: integer
-                  term: string
-  /policies:
-    post:
-      summary: Issue policy
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                quoteId: string
-                installments: integer
-      responses:
-        '201':
-          description: Policy issued
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  policyId: string
-                  installments: array
-  /payments:
-    post:
-      summary: Process payment
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                policyId: string
-                installment: integer
-      responses:
-        '200':
-          description: Payment processed
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  status: string
-                  amount: integer
-  /audit:
+                  refundAmount:
+                    type: integer
+                  status:
+                    type: string
+  /api/quotes:
     get:
-      summary: Get audit log
-      parameters:
-        - name: filter
-          in: query
-          description: Filter by entity type
-          required: false
-          schema:
-            type: string
+      summary: Get all quotes
       responses:
         '200':
-          description: Audit log retrieved
+          description: Quotes retrieved
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  entries: array
+                  quotes:
+                    type: array
                     items:
-                      type: object
-                      properties:
-                        action: string
-                        entity: string
-                        timestamp: string
+                      $ref: '#/components/schemas/Quote'
+components:
+  schemas:
+    Policy:
+      type: object
+      properties:
+        _id:
+          type: string
+        accountId:
+          type: string
+        quoteId:
+          type: string
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+        installments:
+          type: array
+          items:
+            type: integer
+        status:
+          type: string
+        effectiveDate:
+          type: string
+          format: date-time
+    Quote:
+      type: object
+      properties:
+        _id:
+          type: string
+        productId:
+          type: string
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+        premium:
+          type: integer
+        status:
+          type: string
+    Account:
+      type: object
+      properties:
+        _id:
+          type: string
+        email:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
