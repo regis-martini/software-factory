@@ -42,6 +42,23 @@ class TestFactory(unittest.TestCase):
         code = [p for p in (ROOT / "platform").rglob("*") if p.is_file() and p.name != ".gitkeep"]
         self.assertTrue(code, "platform/ expected to contain the merged run's generated code")
 
+    def test_escalation_request_changes_resets_retries(self):
+        # Regression (IP-101 run): after retries exhausted at the escalation gate,
+        # a human request-changes resume was refused forever. Human intervention
+        # at escalation must reset the loop budget and re-enter implementation.
+        rid = "test-escalation-reset"
+        shutil.rmtree(ROOT / "trail" / "runs" / rid, ignore_errors=True)
+        r = run_cli("run", "--spec", "examples/trivial-spec.md", "--dry-run", "--run-id", rid)
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        run_dir = ROOT / "trail" / "runs" / rid
+        state = json.loads((run_dir / "state.json").read_text())
+        state["gate"] = "escalation"; state["retries"] = 3; state["status"] = "awaiting_human"
+        (run_dir / "state.json").write_text(json.dumps(state))
+        r2 = run_cli("run", "--resume", rid, "--human", "request-changes", "--human-id", "tester")
+        self.assertIn("stage 5/9: implementation", r2.stdout + r2.stderr)
+        state = json.loads((run_dir / "state.json").read_text())
+        self.assertEqual(state["retries"], 1)  # reset to 0 by human intervention, then +1
+
     def test_hash_chain_and_tamper(self):
         with tempfile.TemporaryDirectory() as td:
             td = Path(td)

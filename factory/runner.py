@@ -625,6 +625,10 @@ def main(argv=None):
             print(f"REJECTED by {a.human_id}. Run {a.resume} closed. Trail preserved in {run_dir}")
             return 4
         if a.human == "request-changes":
+            if gate == "escalation":
+                # A human intervening at escalation resets the automatic loop budget;
+                # otherwise exhausted retries permanently brick a resumable run.
+                run.state["retries"] = 0
             if run.state.get("retries", 0) >= int(cfg.get("retry", {}).get("max_retries", 3)):
                 triage(run, "human requested changes but retries exhausted"); return 3
             run.state["retries"] = run.state.get("retries", 0) + 1
