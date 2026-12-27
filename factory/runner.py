@@ -376,7 +376,7 @@ def stage_implementation(run: Run):
             pass
         done_ids = _committed_task_ids(plat.parent, run.run_id) if run.state.get("worktree") else set()
         for task in tasks:
-            if task.get("id") in done_ids:
+            if str(task.get("id")) in done_ids:  # tasks.json ids may be ints (1) vs strings ("T-1")
                 print(f"implementation: skipping {task.get('id')} (already committed in worktree)", flush=True)
                 continue
             before = _platform_snapshot(plat)

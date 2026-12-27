@@ -283,6 +283,8 @@ class TestFactory(unittest.TestCase):
             (wt / "platform" / "probe.txt").write_text("ok")  # writes, never commits (truncated-turn simulation)
             return "ok"
         run.call_agent = fake_agent
+        # tasks.json with INTEGER ids (real planner output) must also skip.
+        (run.dir / "tasks.json").write_text('[{"id": 1, "title": "already done", "acceptance_criteria": [], "files": ["platform/"]}]')
         runner_mod.stage_implementation(run)
         self.assertNotIn("coder", agents)  # T-1 skipped: already committed
 
