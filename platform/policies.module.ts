@@ -1,11 +1,9 @@
-import { Module } from '@nestjs/common';
-import { PoliciesController } from './policies.controller';
 import { PoliciesService } from './policies.service';
 import { AuditService } from './audit.service';
-import { RefundsController } from './refunds.controller';
+import { Module } from '@nestjs/common';
 
 @Module({
-  controllers: [PoliciesController, RefundsController],
-  providers: [PoliciesService, AuditService]
+  providers: [PoliciesService, AuditService],
+  exports: [PoliciesService],
 })
 export class PoliciesModule {}

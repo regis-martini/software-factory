@@ -1,10 +1,10 @@
 {
   "HOME_BASIC": {
     "noticePeriodDays": 14,
-    "cancellationFee": 5000
+    "cancellationFee": 5000 // 50 EUR
   },
   "HOME_COMFORT": {
-    "noticePeriodDays": 21,
-    "cancellationFee": 7500
+    "noticePeriodDays": 7,
+    "cancellationFee": 2500 // 25 EUR
   }
 }

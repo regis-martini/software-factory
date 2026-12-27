@@ -1,58 +1,49 @@
 import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import { Policy, PolicyDocument } from './schemas/policy.schema';
 import { AuditService } from './audit.service';
-import { DateUtils } from './date-utils';
-import { Products } from './products';
+import { Policy } from './policy.model';
 
 @Injectable()
 export class PoliciesService {
-  constructor(
-    @InjectModel('Policy') private policyModel: Model<PolicyDocument>,
-    private auditService: AuditService,
-    private dateUtils: DateUtils,
-  ) {}
+  constructor(private readonly auditService: AuditService) {}
 
-  async createPolicy(accountId: string, productId: string): Promise<Policy> {
-    const product = Products.find(p => p.id === productId);
-    const startDate = this.dateUtils.getStartOfToday();
-    const endDate = this.dateUtils.addMonths(startDate, 12);
-    const annualPremium = await this.calculateAnnualPremium(productId);
-    const installments = this.splitIntoInstallments(annualPremium);
+  async createPolicy(policyData: any): Promise<Policy> {
+    // Assume annualPremium is already calculated from quote
+    const annualPremium = policyData.annualPremium; // in cents
 
-    const policy = new this.policyModel({
-      accountId,
-      productId,
+    // Split into installments
+    const baseAmount = Math.floor(annualPremium / 12);
+    const remainder = annualPremium % 12;
+    const firstInstallment = baseAmount + remainder;
+    const otherInstallments = baseAmount;
+
+    // Create installments array
+    const installments = [firstInstallment, ...Array(11).fill(otherInstallments)];
+
+    // Set start and end dates
+    const startDate = new Date();
+    const endDate = new Date(startDate);
+    endDate.setMonth(startDate.getMonth() + 12);
+
+    // Create policy
+    const policy: Policy = {
+      id: Date.now().toString(),
+      accountId: policyData.accountId,
       startDate,
       endDate,
       status: 'ACTIVE',
       installments,
-      createdAt: new Date(),
+      // other fields...
+    };
+
+    // Log audit
+    await this.auditService.logAudit({
+      action: 'CREATE_POLICY',
+      policyId: policy.id,
+      accountId: policy.accountId,
+      timestamp: new Date(),
+      details: `Policy created for account ${policy.accountId} with annual premium ${annualPremium} cents`,
     });
 
-    await this.auditService.log(
-      'POLICY_CREATED',
-      { accountId, productId, startDate, endDate, annualPremium, installments },
-    );
-
-    return await policy.save();
-  }
-
-  private calculateAnnualPremium(productId: string): number {
-    const product = Products.find(p => p.id === productId);
-    const sumInsured = 15000; // Example value from DOMAIN.md
-    const ratePerThousand = product.ratePerThousand;
-    const minPremium = product.minAnnualPremium;
-    const basePremium = Math.max(Math.floor(sumInsured / 1000 * ratePerThousand), minPremium);
-    return basePremium;
-  }
-
-  private splitIntoInstallments(annualPremium: number): number[] {
-    const monthlyBase = Math.floor(annualPremium / 12);
-    const remainder = annualPremium % 12;
-    const installments = Array(12).fill(monthlyBase);
-    installments[0] += remainder;
-    return installments;
+    return policy;
   }
 }

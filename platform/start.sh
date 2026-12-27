@@ -1,8 +1,4 @@
-#!/bin/bash
-
-# Start the mocked payment provider
-node ./platform/payment-provider.js &
-
-# Start the main application
-NODE_OPTIONS=--require ./platform/jest.config.ts
-node --experimental-specifier-resolution=node ./dist/main.js
+# Start script
+# Launch API and mocked payment provider
+./node_modules/.bin/ts-node main.ts &
+node payment-provider.js
