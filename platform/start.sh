@@ -1,4 +1,6 @@
-# Start script
-# Launch API and mocked payment provider
-./node_modules/.bin/ts-node main.ts &
-node payment-provider.js
+#!/bin/bash
+# Start the platform
+npm install
+npm run build
+npm run start:api
+npm run start:payment-provider
