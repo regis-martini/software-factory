@@ -1,14 +1,12 @@
-// platform/date-utils.ts
-
-export function calculateEffectiveDate(requestDate: Date, noticePeriodDays: number): Date {
-  const effectiveDate = new Date(requestDate);
-  effectiveDate.setDate(effectiveDate.getDate() + noticePeriodDays);
-  return effectiveDate;
+export function calculateEffectiveDate(startDate: Date, requestDate: Date, noticePeriodDays: number): { effectiveDate: Date, adjusted: boolean } {
+    const earliestEffectiveDate = addDays(startDate, noticePeriodDays);
+    const adjusted = requestDate < earliestEffectiveDate;
+    const effectiveDate = adjusted ? earliestEffectiveDate : addDays(requestDate, noticePeriodDays);
+    return { effectiveDate, adjusted };
 }
 
-// Audit trail entry for notice period adjustment
-export function logNoticePeriodAdjustment(policyId: string, requestDate: Date, noticePeriodDays: number): void {
-  const effectiveDate = calculateEffectiveDate(requestDate, noticePeriodDays);
-  // Append audit record with hash chaining
-  console.log(`AUDIT: Policy ${policyId} - Notice period applied. Effective date: ${effectiveDate.toISOString()}`);
+function addDays(date: Date, days: number): Date {
+    const newDate = new Date(date);
+    newDate.setDate(date.getDate() + days);
+    return newDate;
 }
