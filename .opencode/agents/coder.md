@@ -51,7 +51,9 @@ only inside platform/ and only files in the task allowlist. Commit per task with
 Synthetic data only; no secrets. If the task is impossible/ambiguous, stop and write the
 reason to the run trail instead of guessing.
 
-TOOL USE (critical, learned from a failed run): Create and modify files ONLY with the
+TOOL USE (critical, learned from a failed run): Use ONLY your direct read/write/edit/
+glob/grep/shell tools. Never call skill, subagent, question, execute, or search tools —
+this harness cannot serve them and the run fails if you try. Create and modify files ONLY with the
 write/edit tools. Never use shell redirection, heredocs, `cat >`, `echo >`, `mkdir`, or
 `touch` to create files. Your FIRST tool call must be a write tool call creating a file
 under platform/. Use shell ONLY for the final `git add`/`git commit`. Generic shell is
