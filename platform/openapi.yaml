@@ -1,19 +1,18 @@
 openapi: 3.0.0
 info:
-  title: Insurance API
+  title: Home Contents Insurance API
   version: 1.0.0
 servers:
-  - url: http://localhost:3000
+  - url: https://api.homecontentsinsurance.com/v1
 paths:
-  /policies/{id}/cancel:
+  /policies/{policyId}/cancel:
     post:
-      summary: Cancel policy
-      description: Initiate cancellation process
+      summary: Initiate policy cancellation
+      operationId: cancelPolicy
       parameters:
-        - name: id
+        - name: policyId
           in: path
           required: true
-          description: Policy ID
           schema:
             type: string
       requestBody:
@@ -23,55 +22,59 @@ paths:
             schema:
               type: object
               properties:
+                effectiveDate:
+                  type: string
+                  format: date
                 reason:
                   type: string
       responses:
         '200':
-          description: Cancellation request processed
+          description: Cancellation initiated
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  effectiveDate:
-                    type: string
-                  refundAmount:
+                  refundCents:
                     type: integer
                   status:
+                    type: string
+                  auditId:
                     type: string
   /refunds/{policyId}:
     get:
       summary: Get refund details
-      description: Retrieve refund information for a policy
+      operationId: getRefundDetails
       parameters:
         - name: policyId
           in: path
           required: true
-          description: Policy ID
           schema:
             type: string
       responses:
         '200':
-          description: Refund details retrieved
+          description: Refund details
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  refundAmount:
+                  refundCents:
+                    type: integer
+                  earnedPremiumCents:
+                    type: integer
+                  cancellationFeeCents:
+                    type: integer
+                  finalInstallmentCents:
                     type: integer
                   status:
                     type: string
-                  finalInstallment:
-                    type: integer
-                  auditTrail:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        action:
-                          type: string
-                        timestamp:
-                          type: string
-                        details:
-                          type: string
+security:
+  apiKey:
+    - bearer
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      description: "API key for authentication"
