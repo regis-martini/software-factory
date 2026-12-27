@@ -2,135 +2,107 @@
 
 ## Operating model
 
-**The factory never owns a change. A named engineer does.** Agents draft; the engineer
-who approves at the human gate is the change owner, accountable to the customer when it
-fails — the trail will show their name, so ownership is never ambiguous. The coder/reviewer
-agents that produced the change are tools in that story, not co-owners.
+**The factory never owns a change; a named engineer does.** Agents draft. The engineer
+who approves at the human gate is the change owner, accountable when it fails in
+production — the trail names them, so ownership is never ambiguous.
 
-**"Reviewed" means four things, all evidenced before approval is possible:**
-1. The diff reviewed is against the merge-base of the run branch — not `HEAD` after the
-   coder's commits (our Part 2 review once "passed" a 5-line tooling diff while the real
-   platform code sat already-committed underneath it).
-2. The quality gate ran the checks that matter for this change class (money path ⇒
-   float-money scan + executed tests). A `SKIP` on a relevant check is a failed review,
-   not a passed one — our gates have "passed" vacuously with tests never executed.
-3. Reviewer-agent confidence is shown, and **low confidence blocks approval** until a
-   human has re-derived the risky part themselves (see §2).
-4. A second human — never the change owner — confirms items 1–3 fit the sentence in the
-   gate packet. Approval records actor, timestamp, rationale, and hashes of the exact
-   artifacts approved (`human-decision.json`).
+**"Reviewed" means:** (1) the diff is against the run branch's merge-base, not `HEAD`
+after the coder's commits — our Part 2 review once "passed" a 5-line tooling diff while
+the real code sat already-committed beneath it; (2) checks relevant to the change class
+actually ran — a `SKIP` on tests for a money change is a failed review, not a pass (our
+gates have passed vacuously with tests never executed); (3) reviewer-agent confidence is
+visible and **low confidence blocks approval** until a human re-derives the risky part;
+(4) a second human confirms 1–3 against the gate packet. Approval records actor,
+timestamp, rationale, and hashes of the exact artifacts approved.
 
-**Accountability when a change fails in production:** the change owner leads the incident
-postmortem; the approver who waved it through owns the answer "what evidence did you see?"
-The postmortem's output is a factory or gate change entered in the trail (a new gate
-check, a clarified agent rule), not just a code fix. Blame the evidence process, fix the
-process, keep the name attached.
-
-**Visibility in the trail:** every run already records `state.json`, `gate-packet.md`,
-`quality-gate.json`, `agent-*.log`, human decisions with actor + artifact hashes, and a
-hash-chained audit. I add two rules: merge commits carry `Run: <run-id>` so any production
-change can be traced to its gate packet in one hop; and gate *latency* is audited — an
-approval recorded within minutes of packet generation is itself a finding.
+**Accountability:** the change owner leads the postmortem; the approver owns "what
+evidence did you see?" Postmortem output is a factory/gate change in the trail, not just
+a code fix. **Trail visibility:** `state.json`, `gate-packet.md`, `quality-gate.json`,
+agent logs, human decisions, hash-chained audit already exist per run. I add: merge
+commits carry `Run: <run-id>` (one hop from production change to gate packet), and gate
+latency is audited — an approval minutes after packet creation is itself a finding.
 
 ## The three people
 
-### 1. The sceptic (senior, fewest defects, half the output)
-**First two weeks:** no argument about trust. I ask them to keep rewriting — but to log
-every rewrite reason weekly, and I pair with them on one live run where they watch the
-factory work and call out failures in real time.
-**Opening the conversation:** *"Your output has the fewest defects on the team, and I
-believe you that the factory isn't good enough yet. Help me make it earn your trust:
-show me the three rewrites this month that saved us a defect, and let's turn each into a
-gate rule or an agent instruction so the factory stops needing them."* Their scepticism is
-the cheapest source of factory defects we have — our float-money gate exists precisely
-because a domain rule was encoded after the fact.
-**Change:** the sceptic becomes owner of factory quality rules (gates, reviewer prompts,
-model/pin choices) with a second senior as deputy — scepticism gets a legitimate, visible
-channel with authority, instead of private hand-rewrites. Hand-rewrites continue but are
-time-boxed and logged; the log is reviewed fortnightly as *factory* defects, not engineer
-attitude.
+**1. The sceptic** (senior, fewest defects, half the output). *First two weeks:* keep
+rewriting, but log every rewrite reason; pair with them on a live run where they call
+out factory failures as they happen. *Opening:* "Your code has the fewest defects here,
+and I believe you the factory isn't good enough yet. Show me the three rewrites that
+saved us a defect — let's turn each into a gate rule so the factory stops needing them."
+*Change:* they own factory quality rules (gates, reviewer prompts, model choices) with a
+deputy senior. Scepticism becomes a legitimate channel with authority; hand-rewrites are
+time-boxed and their log is reviewed fortnightly as *factory* defects. Our float-money
+gate exists because a domain rule was encoded after the fact — this is that, systematised.
 
-### 2. The fast approver (rounding error reached a customer invoice)
-**First two weeks:** approvals on money-affecting changes require a second approver; I
-personally sit in on two gate reviews with them and we walk a gate packet line by line.
-No sanction first time — the system *allowed* a 90-second approval on a low-confidence
-flag, and that is my bug to fix.
-**Opening the conversation:** *"Walk me through the invoice incident from the trail —
-here's your approval timestamp, here's the reviewer's low-confidence flag ninety seconds
-earlier. I don't think you're careless; I think the gate made the wrong thing easy. What
-would have made you stop?"*
-**Change:** three hard rules — (a) low-confidence reviewer output **cannot be approved**;
-it routes to "request-changes" or a named second reviewer who re-derives the calculation;
-(b) approval requires a one-line rationale referencing specific gate evidence, recorded in
-`human-decision.json`; (c) approvals under 5 minutes after packet creation are flagged in
-the audit and reviewed weekly. The rounding incident becomes a regression test: the exact
-schedule is now in the test suite permanently.
+**2. The fast approver** (rounding error reached a customer invoice). *First two weeks:*
+money-path approvals need a second approver; I sit in on two gate reviews with them,
+line by line. No sanction first time — the system allowed a 90-second approval over a
+low-confidence flag, and that is my bug. *Opening:* "Walk me through the incident from
+the trail — your approval timestamp, the reviewer's low-confidence flag ninety seconds
+before it. I don't think you're careless; I think the gate made the wrong thing easy.
+What would have made you stop?" *Change:* (a) low-confidence output **cannot be
+approved** — it routes to request-changes or a second reviewer who re-derives the
+calculation; (b) approval requires a one-line rationale citing specific gate evidence;
+(c) approvals <5 minutes after packet creation are flagged in audit, reviewed weekly.
+The incident's exact schedule becomes a permanent regression test.
 
-### 3. The agent-native junior (ships fast, can't explain or debug)
-**First two weeks:** pair the junior with the sceptic for on-call (deliberately: strongest
-debugger meets fastest shipper). Introduce the **explain-it-back rule**: to merge, the
-author explains the diff, its failure modes, and how they'd debug it — in the PR, in their
-own words. One half-day per week is no-agent work: read code, trace a bug by hand.
-**Opening the conversation:** *"Your throughput is the team's best, and I want to protect
-it. The gap I need us to close: when the factory gets stuck — and it does, ask the
-trail — nobody can debug it. That's not a talent problem, it's an exposure problem.
-Here's how we'll fix it without slowing you down."*
-**Change:** PR template requires a human-written "what this does / what can go wrong /
-how I'd check" section; juniors rotate onto incident response as second pair; promotion
-criteria explicitly include debugging an unfamiliar failure unaided (see Growth).
+**3. The agent-native junior** (ships fast, can't explain or debug). *First two weeks:*
+pair them with the sceptic on-call — strongest debugger meets fastest shipper. Introduce
+**explain-it-back**: to merge, the author explains the diff, its failure modes, and how
+they'd debug it, in their own words in the PR. One half-day weekly is no-agent work.
+*Opening:* "Your throughput is our best, and I want to protect it. The gap to close:
+when the factory gets stuck — it does, ask the trail — nobody can debug it. That's an
+exposure problem, not a talent problem, and here's the plan." *Change:* PR template
+requires human-written "what this does / what can go wrong / how I'd check"; juniors
+rotate onto incidents as second pair; promotion requires debugging an unfamiliar failure
+unaided.
 
 ## The expectation
 
-**To the product manager: no, not double.** A demo shows generation speed; delivery speed
-is set by our slowest evidenced step — human gates, verification loops, and incident
-recovery. From our own runs: one 9-AC ticket (IP-101) took *two* full runs — the first
-"completed" vacuously with zero implementation because a skip-logic bug let every task
-pass as already-done; the second needed 3 verification loops (a `parseFloat` money bug
-the gate caught, allowlist violations), 2 kernel OOM kills of the model server, one
-99-minute runaway generation I had to kill by hand, and ~6 human interventions (3 ambiguity
-answers, design approval, 2 escalations, pre-merge). Doubling the roadmap commitment
-doubles arrivals at exactly those human gates and loops. The honest commitment: hold
-throughput, spend next quarter making tests actually execute in the gate and reviews
-diff-aware — measurable cycle-time gains, then re-commit with data.
+**Product manager: no, not double.** A demo shows generation speed; delivery speed is
+set by gates, verification loops, and recovery. From our runs: a 9-AC ticket (IP-101)
+took *two* runs — the first "completed" vacuously with zero implementation (a skip-logic
+bug passed every task as already-done); the second needed 3 verification loops (a
+`parseFloat` money bug the gate caught, allowlist violations), 2 kernel OOM kills, one
+99-minute runaway generation killed by hand, and ~6 human interventions. Doubling the
+roadmap doubles arrivals at exactly those human bottlenecks. My commitment instead:
+hold throughput, spend the quarter making tests execute in the gate and reviews
+diff-aware, then re-commit with cycle-time data.
 
-**To management on a second product with the same six:** not yet, and not by default.
-A second product is not just more tickets: it's a second domain rule-set to encode as
-gates, a second on-call surface, and more arrivals at the same six people's gates — with
-one key person (the sceptic) currently a single point of failure by working *around* the
-system. Preconditions before I say yes: (1) gate evidence is non-vacuous (tests execute,
-review diffs against base); (2) the sceptic's knowledge is encoded in gates with a deputy;
-(3) escape-defect rate at or near zero for a quarter. If those hold, a second product in
-the *same* insurance domain is a sound stretch; a different domain is a hire.
+**Management, second product, same six? Not yet.** A second product means a second
+rule-set to encode as gates, a second on-call surface, and more arrivals at the same
+gates — with our strongest engineer currently a single point of failure precisely
+because they work *around* the system. Preconditions for yes: gate evidence non-vacuous
+(tests execute, review diffs vs base); sceptic's knowledge encoded in gates *with a
+deputy*; escape-defect rate near zero for a quarter. Then a second product in the same
+insurance domain is a sound stretch. A different domain is a hire.
 
 ## Measurement
 
-Steer by: **(1) Escape rate** — defects reaching customers per merged run (lagging, the
-one that matters). **(2) Gate integrity** — % of approvals with relevant checks not
-`SKIP`, % overriding low-confidence flags, approval-latency distribution. **(3) First-pass
-yield** — % of runs reaching merge without escalation, and retries per run. **(4) Lead
-time & queue** — ticket→merge wall time split into agent time vs waiting-on-human time.
-**(5) Factory defect closure** — hand-rewrite reasons logged per run and % converted into
-gate/agent fixes within a month. **(6) Explainability** — incident MTTR and % of incidents
-where the responder could explain the failing change unaided.
+**(1) Escape rate** — customer-visible defects per merged run (lagging, decisive).
+**(2) Gate integrity** — % approvals with relevant checks not `SKIP`; low-confidence
+overrides; approval-latency distribution. **(3) First-pass yield** — % runs reaching
+merge without escalation; retries per run. **(4) Lead time split** — ticket→merge,
+agent time vs waiting-on-human time. **(5) Factory-defect closure** — rewrite reasons
+logged per run; % converted to gate/agent fixes within a month. **(6) Explainability** —
+incident MTTR; % incidents where the responder could explain the change unaided.
 
-**Refused metric: "% of code written by AI" (or its cousin, factory acceptance rate).**
-It rewards exactly the failure modes above — rubber-stamp approvals raise it, the fast
-approver looks great, the sceptic looks "unproductive," and the junior has no reason to
-understand the code. We succeeded when a customer-visible defect *doesn't* ship; authorship
-share optimizes for the opposite.
+**Refused: "% of code written by AI" / factory acceptance rate.** It rewards the fast
+approver, punishes the sceptic, and gives the junior no reason to understand the code.
+We succeed when a defect *doesn't* ship; authorship share optimises for the opposite.
 
 ## Growth
 
-**Junior → mid:** owns a change end-to-end — specifies well, reads the diff critically,
-explains and debugs it, approves others' gates with evidence. **Mid → senior:** owns a
-*class* of correctness — encodes domain rules as gates/tests so the factory can't violate
-them, reviews low-confidence escalations, improves the factory itself. **Senior → staff/
-factory owner:** owns the system (models, gates, trail integrity) and mentors across levels.
+**Junior→mid:** owns a change end-to-end — specifies well, reads diffs critically,
+explains and debugs them, approves others' gates with evidence. **Mid→senior:** owns a
+*class* of correctness — encodes domain rules as gates/tests, handles low-confidence
+escalations, improves the factory. **Senior→factory owner:** owns the system (models,
+gates, trail integrity) and mentors across levels.
 
-**Hiring for:** debugging fundamentals over framework fluency; domain curiosity (can they
-derive the rounding rule, not just apply it?); evidence-based scepticism — "show me in the
-trail"; and writing, since specification and gate rationale are now core engineering acts.
-**The role shifts** from producing code to producing *verified outcomes*: the scarce skills
-become problem framing, verification, incident judgment, and teaching the factory — coding
-by hand remains essential, for debugging, for the rules that keep the factory honest, and
-for knowing what "good" looks like when the agent hands it to you.
+**Hire for:** debugging fundamentals over framework fluency; domain curiosity ("derive
+the rounding rule, don't just apply it"); evidence-based scepticism — "show me in the
+trail"; and writing, since specification and gate rationale are now core engineering.
+**The role shifts** from producing code to producing verified outcomes: framing,
+verification, incident judgment, and teaching the factory become the scarce skills.
+Hand-coding remains essential — for debugging, for the rules that keep the factory
+honest, and for knowing what good looks like when the agent hands it to you.
