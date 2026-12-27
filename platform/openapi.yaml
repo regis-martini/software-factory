@@ -1,14 +1,24 @@
 openapi: 3.0.0
 info:
   title: Home Insurance API
+  description: Policy management and refund processing
   version: 1.0.0
 servers:
   - url: http://localhost:3000
+    description: Development server
 paths:
-  /policies:
+  /policies/{id}/cancel:
     post:
-      summary: Create a new policy
-      operationId: createPolicy
+      summary: Cancel policy
+      description: Cancels an active policy with notice period enforcement
+      operationId: cancelPolicy
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Policy ID
+          schema:
+            type: string
       requestBody:
         required: true
         content:
@@ -16,64 +26,90 @@ paths:
             schema:
               type: object
               properties:
-                accountId:
+                reason:
                   type: string
-                sumInsuredCents:
-                  type: integer
-                ratePerThousand:
-                  type: integer
-                minAnnualPremiumCents:
-                  type: integer
+                  description: Cancellation reason
       responses:
-        '201':
-          description: Policy created
+        '200':
+          description: Policy cancellation confirmed
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Policy'
-  /policies/{id}/cancel:
-    post:
-      summary: Cancel a policy
-      operationId: cancelPolicy
+                type: object
+                properties:
+                  policyId:
+                    type: string
+                  effectiveDate:
+                    type: string
+                    format: date
+                  status:
+                    type: string
+                  message:
+                    type: string
+        '400':
+          description: Invalid cancellation request
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+  /refunds/{policyId}:
+    get:
+      summary: Calculate refund
+      description: Calculates refund amount for a cancelled policy
+      operationId: getRefund
       parameters:
-        - name: id
+        - name: policyId
           in: path
           required: true
+          description: Policy ID
           schema:
             type: string
       responses:
         '200':
-          description: Policy cancelled
+          description: Refund calculation successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  policyId:
+                    type: string
+                  refundAmount:
+                    type: integer
+                    description: Refund in cents
+                  status:
+                    type: string
+                  message:
+                    type: string
+        '404':
+          description: Policy not found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
 components:
   schemas:
-    Policy:
+    CancelRequest:
       type: object
       properties:
-        _id:
+        reason:
           type: string
-        accountId:
-          type: string
-        startDate:
-          type: string
-        endDate:
-          type: string
-        sumInsuredCents:
+    RefundResponse:
+      type: object
+      properties:
+        refundAmount:
           type: integer
-        annualPremiumCents:
-          type: integer
-        installments:
-          type: array
-          items:
-            type: integer
-        status:
-          type: string
-          enum:
-            - ACTIVE
-            - CANCELLED
-            - PENDING_CANCELLATION
-        finalInstallment:
-          type: integer
-        createdAt:
-          type: string
-        updatedAt:
-          type: string
+          description: Refund in cents
+    PolicyStatus:
+      type: string
+      enum:
+        - ACTIVE
+        - PENDING_CANCELLATION
+        - CANCELLED
+        - INACTIVE
