@@ -391,6 +391,7 @@ def stage_implementation(run: Run):
                                         "Do NOT create files with shell heredocs/redirection/cat/echo/mkdir/touch — your first tool call must be a write tool call creating a file under platform/. "
                                         "Use shell ONLY for git add/commit after the files exist on disk. "
                                         "Keep EVERY write small (under ~250 lines): one huge tool call gets truncated and silently discarded — split large files/specs into several smaller files or write in sequential parts. "
+                                        "Money math MUST be integer arithmetic on cents — never parseFloat, toFixed, or float division for money; half-up(numerator/denominator) = floor((2*numerator + denominator) / (2*denominator)) using integers. "
                                         f"Reply with a one-paragraph summary listing the files you created.{retry_note}")
                 if _platform_snapshot(plat) != before:
                     break
@@ -398,7 +399,7 @@ def stage_implementation(run: Run):
                 raise RuntimeError(f"coder produced NO file changes for task {task.get('id')} ({task.get('title')}) under {plat} after 2 attempts — agent replied with text instead of using write/edit tools. See agent-coder.log")
             _autocommit_task(plat.parent, plat, task, run.run_id)
         run.call_agent("test-engineer", f"Run {run.run_id}: FIRST read {rel}/requirements.md with your read tool. "
-                                        f"Write tests for every acceptance criterion under platform/, and update {rel}/acceptance-map.md mapping each AC-n to test evidence.")
+                                        f"Write tests for every acceptance criterion ONLY under platform/test/ (never create files at the platform/ root — allowlist violations fail verification), and update {rel}/acceptance-map.md mapping each AC-n to test evidence.")
         staged_map = sd / "acceptance-map.md"
         if staged_map.exists():
             shutil.copyfile(staged_map, run.dir / "acceptance-map.md")
