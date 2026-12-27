@@ -12,12 +12,13 @@ quality_gates:
   lint_command: ""
   typecheck_command: ""
 models:
-  # Local-first: Ollama on this machine (no cloud account/API key). Requires:
-  #   ollama serve && ollama pull qwen3:8b
-  # Swap for a smaller/faster local model (e.g. ollama/qwen3.5:4b) or a cloud
-  # model (e.g. anthropic/...) by editing this line, the agents' `model:`
-  # frontmatter, or the FACTORY_MODEL env var (runner passes it to opencode run).
-  default: ollama/qwen3:8b
+  # Default: Muse Ember 1.1 Free via OpenCode (same model as the interactive
+  # build session) — far faster and more reliable at tool calls than the local
+  # Ollama 8B. The runner passes this to `opencode run --model`, overriding the
+  # agents' `model:` frontmatter. Fallback local option: ollama/qwen3:8b
+  # (requires `ollama serve && ollama pull qwen3:8b`). Override per environment
+  # with FACTORY_MODEL / FACTORY_REVIEWER_MODEL env vars.
+  default: opencode/muse-ember-1.1-free
   reviewer_second_model: ""
   # Override per environment: FACTORY_MODEL, FACTORY_REVIEWER_MODEL
 context:

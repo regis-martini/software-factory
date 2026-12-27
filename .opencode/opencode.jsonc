@@ -3,7 +3,7 @@
   // Software Factory — runs fully locally on Ollama by default (no cloud account/API key).
   // Prerequisites: `ollama serve` running and the model pulled: `ollama pull qwen3:8b`
   // OpenCode probes http://127.0.0.1:11434 and discovers pulled *completion* models as ollama/<name>.
-  "model": "ollama/qwen3:8b",
+  "model": "opencode/muse-ember-1.1-free",
   "default_agent": "planner",
   "instructions": ["AGENTS.md", "DOMAIN.md"],
   "skills": {
