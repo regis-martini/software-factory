@@ -1,23 +1,21 @@
 import { Injectable } from '@nestjs/common';
-import { AuditEntry } from './interfaces/audit-entry.interface';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { AuditDocument } from './audit.model';
 
 @Injectable()
 export class AuditService {
-  private auditEntries: AuditEntry[] = [];
+  constructor(@InjectModel('Audit') private readonly auditModel: Model<AuditDocument>) {}
 
-  async log(action: string, data: Record<string, any>, message: string): Promise<void> {
-    const entry: AuditEntry = {
-      timestamp: new Date().toISOString(),
+  async logAuditEntry(action: string, entity: string, oldData: any, newData: any, user: string): Promise<AuditDocument> {
+    const auditEntry = new this.auditModel({
       action,
-      data,
-      message,
-    };
-    
-    this.auditEntries.push(entry);
-    console.log(`[AUDIT] ${action}:`, entry);
-  }
-
-  getEntries(): AuditEntry[] {
-    return [...this.auditEntries];
+      entity,
+      oldData,
+      newData,
+      user,
+      timestamp: new Date()
+    });
+    return await auditEntry.save();
   }
 }

@@ -1,10 +1,16 @@
 {
-  "HOME_BASIC": {
-    "noticePeriodDays": 14,
-    "cancellationFee": 5000
-  },
-  "HOME_COMFORT": {
-    "noticePeriodDays": 30,
-    "cancellationFee": 10000
-  }
+  "products": [
+    {
+      "id": "HOME_BASIC",
+      "name": "Home Basic",
+      "noticePeriodDays": 14,
+      "cancellationFee": 1000
+    },
+    {
+      "id": "HOME_PREMIUM",
+      "name": "Home Premium",
+      "noticePeriodDays": 21,
+      "cancellationFee": 1500
+    }
+  ]
 }

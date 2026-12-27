@@ -1,22 +1,44 @@
 openapi: 3.0.0
 info:
   title: Home Insurance API
-  description: Policy management and refund processing
   version: 1.0.0
 servers:
   - url: http://localhost:3000
-    description: Development server
 paths:
-  /policies/{id}/cancel:
+  /policies:
     post:
-      summary: Cancel policy
-      description: Cancels an active policy with notice period enforcement
-      operationId: cancelPolicy
+      summary: Create a new policy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                productId:
+                  type: string
+                sumInsured:
+                  type: number
+                startDate:
+                  type: string
+                  format: date
+      responses:
+        '201':
+          description: Policy created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  policyId:
+                    type: string
+  /refunds/{policyId}:
+    post:
+      summary: Process a refund
       parameters:
-        - name: id
+        - name: policyId
           in: path
           required: true
-          description: Policy ID
           schema:
             type: string
       requestBody:
@@ -26,90 +48,18 @@ paths:
             schema:
               type: object
               properties:
-                reason:
+                cancellationDate:
                   type: string
-                  description: Cancellation reason
+                  format: date
       responses:
         '200':
-          description: Policy cancellation confirmed
+          description: Refund processed
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  policyId:
-                    type: string
-                  effectiveDate:
-                    type: string
-                    format: date
-                  status:
-                    type: string
-                  message:
-                    type: string
-        '400':
-          description: Invalid cancellation request
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  error:
-                    type: string
-  /refunds/{policyId}:
-    get:
-      summary: Calculate refund
-      description: Calculates refund amount for a cancelled policy
-      operationId: getRefund
-      parameters:
-        - name: policyId
-          in: path
-          required: true
-          description: Policy ID
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Refund calculation successful
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  policyId:
-                    type: string
                   refundAmount:
-                    type: integer
-                    description: Refund in cents
-                  status:
-                    type: string
-                  message:
-                    type: string
-        '404':
-          description: Policy not found
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  error:
-                    type: string
-components:
-  schemas:
-    CancelRequest:
-      type: object
-      properties:
-        reason:
-          type: string
-    RefundResponse:
-      type: object
-      properties:
-        refundAmount:
-          type: integer
-          description: Refund in cents
-    PolicyStatus:
-      type: string
-      enum:
-        - ACTIVE
-        - PENDING_CANCELLATION
-        - CANCELLED
-        - INACTIVE
+                    type: number
+                  remainingBalance:
+                    type: number
