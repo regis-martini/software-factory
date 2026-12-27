@@ -1,0 +1,20 @@
+{
+  "products": [
+    {
+      "id": "HOME_BASIC",
+      "name": "Home Basic",
+      "ratePerThousand": 150,
+      "minAnnualPremium": 100000,
+      "noticePeriodDays": 14,
+      "cancellationFee": 5000
+    },
+    {
+      "id": "HOME_COMFORT",
+      "name": "Home Comfort",
+      "ratePerThousand": 200,
+      "minAnnualPremium": 150000,
+      "noticePeriodDays": 21,
+      "cancellationFee": 7500
+    }
+  ]
+}

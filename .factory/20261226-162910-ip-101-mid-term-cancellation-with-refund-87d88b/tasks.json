@@ -1,0 +1,85 @@
+[{
+  "id": 1,
+  "title": "Scaffold project structure",
+  "depends_on": [],
+  "files": ["tsconfig.json", "jest.config.ts", "ormconfig.json"],
+  "acceptance_criteria": ["AC-7", "AC-8"]
+}, {
+  "id": 2,
+  "title": "Load product config",
+  "depends_on": [1],
+  "files": ["products.json"],
+  "acceptance_criteria": ["AC-8"]
+}, {
+  "id": 3,
+  "title": "Account creation",
+  "depends_on": [1],
+  "files": ["accounts.service.ts"],
+  "acceptance_criteria": ["AC-1"]
+}, {
+  "id": 4,
+  "title": "Quote generation",
+  "depends_on": [1],
+  "files": ["quotes.service.ts"],
+  "acceptance_criteria": ["AC-7"]
+}, {
+  "id": 5,
+  "title": "Policy creation",
+  "depends_on": [4],
+  "files": ["policies.service.ts"],
+  "acceptance_criteria": ["AC-3", "AC-5"]
+}, {
+  "id": 6,
+  "title": "Cancellation validation",
+  "depends_on": [1],
+  "files": ["cancellation.validator.ts"],
+  "acceptance_criteria": ["AC-1"]
+}, {
+  "id": 7,
+  "title": "Effective date calculation",
+  "depends_on": [1],
+  "files": ["date-utils.ts"],
+  "acceptance_criteria": ["AC-2"]
+}, {
+  "id": 8,
+  "title": "Earned premium calculation",
+  "depends_on": [1],
+  "files": ["premium-calculator.ts"],
+  "acceptance_criteria": ["AC-3"]
+}, {
+  "id": 9,
+  "title": "Refund calculation",
+  "depends_on": [1],
+  "files": ["refunds.service.ts"],
+  "acceptance_criteria": ["AC-4"]
+}, {
+  "id": 10,
+  "title": "Status transition",
+  "depends_on": [1],
+  "files": ["policy-updater.ts"],
+  "acceptance_criteria": ["AC-6"]
+}, {
+  "id": 11,
+  "title": "Refund processing",
+  "depends_on": [9],
+  "files": ["refunds.controller.ts"],
+  "acceptance_criteria": ["AC-9"]
+}, {
+  "id": 12,
+  "title": "Audit trail",
+  "depends_on": [1],
+  "files": ["audit.service.ts"],
+  "acceptance_criteria": ["AC-7", "AC-6"]
+}, {
+  "id": 13,
+  "title": "OpenAPI contract",
+  "depends_on": [1],
+  "files": ["openapi.yaml"],
+  "acceptance_criteria": ["AC-1", "AC-4"]
+}, {
+  "id": 14,
+  "title": "One-command start",
+  "depends_on": [1],
+  "files": ["start.sh"],
+  "acceptance_criteria": ["AC-9"]
+}]
