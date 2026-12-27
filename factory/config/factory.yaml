@@ -19,6 +19,11 @@ models:
   # (requires `ollama serve && ollama pull qwen3:8b`). Override per environment
   # with FACTORY_MODEL / FACTORY_REVIEWER_MODEL env vars.
   default: opencode/muse-ember-1.1-free
+  # Mixed models: tool-heavy/long-loop agents stay on the local Ollama model
+  # (reliable tool calls, slow); everything else uses the fast default above.
+  # Any primary-model failure also falls back to ollama/qwen3:8b automatically.
+  per_agent:
+    test-engineer: ollama/qwen3:8b
   reviewer_second_model: ""
   # Override per environment: FACTORY_MODEL, FACTORY_REVIEWER_MODEL
 context:

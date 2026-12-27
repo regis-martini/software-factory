@@ -36,6 +36,29 @@ def slug(s: str) -> str:
 def now() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
+FALLBACK_MODEL = "ollama/qwen3:8b"
+
+def _agent_models(cfg, agent: str, environ=None):
+    """Ordered model list for an agent invocation (mixed-model strategy).
+
+    Precedence: models.per_agent[agent] (config) > FACTORY_MODEL env >
+    models.default. The local Ollama model is appended as an automatic
+    fallback whenever the primary differs (fast cloud models can reject
+    long tool loops, e.g. provider tool_choice limits). If nothing is
+    configured, returns [None] = agent frontmatter default, with no fallback.
+    """
+    environ = os.environ if environ is None else environ
+    models_cfg = (cfg or {}).get("models", {}) or {}
+    primary = ((models_cfg.get("per_agent") or {}).get(agent)
+               or environ.get("FACTORY_MODEL")
+               or models_cfg.get("default") or None)
+    if not primary:
+        return [None]
+    seq = [primary]
+    if FALLBACK_MODEL not in seq:
+        seq.append(FALLBACK_MODEL)
+    return seq
+
 class Run:
     def __init__(self, run_id: str, mode: str, cfg: dict, pipeline: dict,
                  risk: str = "normal", worktree: bool = False):
@@ -89,10 +112,8 @@ class Run:
         exe = shutil.which("opencode")
         if not exe:
             raise RuntimeError("opencode CLI not found; use --dry-run or install OpenCode")
-        model = os.environ.get("FACTORY_MODEL") or (self.cfg.get("models", {}).get("default") or None)
-        cmd = [exe, "run", "--agent", agent]
-        if model: cmd += ["--model", model]
-        cmd += [prompt]
+        models = _agent_models(self.cfg, agent)
+        model = models[0]
         # cwd by role: analysis/planning agents work on main-repo artifacts (spec, trail/runs)
         # so they run from ROOT; implementation/review agents work in the isolated worktree.
         if agent in ("coder", "test-engineer", "reviewer") and self.state.get("worktree"):
@@ -100,9 +121,6 @@ class Run:
         else:
             cwd = ROOT
         log_path = self.dir / f"agent-{agent}.log"
-        print(f"\n▶ agent '{agent}' ({model or 'agent default'}) starting in {cwd} … (streaming below; local models can take minutes on CPU)", flush=True)
-        started = time.time()
-        out_parts = []
         env = dict(os.environ)
         if agent == "coder":
             # Worktrees may have no git identity; inject env so plain `git commit` works
@@ -111,20 +129,35 @@ class Run:
             env.setdefault("GIT_AUTHOR_EMAIL", "factory@example.com")
             env.setdefault("GIT_COMMITTER_NAME", "Factory Bot")
             env.setdefault("GIT_COMMITTER_EMAIL", "factory@example.com")
-        with log_path.open("a", encoding="utf-8") as log:
-            log.write(f"\n# agent={agent} model={model} cwd={cwd} at={now()} prompt={prompt[:200]!r}\n"); log.flush()
-            proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, env=env,
-                                    stderr=subprocess.STDOUT, text=True, bufsize=1)
-            assert proc.stdout is not None
-            for line in proc.stdout:
-                out_parts.append(line); log.write(line); log.flush()
-                sys.stdout.write(line); sys.stdout.flush()
-            proc.wait(timeout=3600)
-        elapsed = time.time() - started
-        print(f"■ agent '{agent}' finished exit={proc.returncode} after {elapsed:.0f}s; log: {log_path}", flush=True)
-        if proc.returncode != 0:
+        # Mixed-model strategy: fast primary (e.g. Muse) with automatic fallback to
+        # the local Ollama model if the primary invocation fails (e.g. provider
+        # tool_choice limits on long tool loops). Per-agent overrides in config pin
+        # tool-heavy agents to the local model up front.
+        for attempt_model in models:
+            cmd = [exe, "run", "--agent", agent]
+            if attempt_model: cmd += ["--model", attempt_model]
+            cmd += [prompt]
+            print(f"\n▶ agent '{agent}' ({attempt_model or 'agent default'}) starting in {cwd} … (streaming below; local models can take minutes on CPU)", flush=True)
+            started = time.time()
+            out_parts = []
+            with log_path.open("a", encoding="utf-8") as log:
+                log.write(f"\n# agent={agent} model={attempt_model} cwd={cwd} at={now()} prompt={prompt[:200]!r}\n"); log.flush()
+                proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, env=env,
+                                        stderr=subprocess.STDOUT, text=True, bufsize=1)
+                assert proc.stdout is not None
+                for line in proc.stdout:
+                    out_parts.append(line); log.write(line); log.flush()
+                    sys.stdout.write(line); sys.stdout.flush()
+                proc.wait(timeout=3600)
+            elapsed = time.time() - started
+            print(f"■ agent '{agent}' finished exit={proc.returncode} after {elapsed:.0f}s; log: {log_path}", flush=True)
+            if proc.returncode == 0:
+                return "".join(out_parts)
+            if attempt_model != models[-1]:
+                print(f"■ agent '{agent}' failed with {attempt_model}; retrying with fallback {models[-1]}", flush=True)
+                continue
             raise RuntimeError(f"agent {agent} failed (exit {proc.returncode}); see {log_path}")
-        return "".join(out_parts)
+        raise RuntimeError(f"agent {agent} failed; see {log_path}")  # unreachable (models non-empty)
 
 # ---------- stage helpers ----------
 def extract(spec_text: str):

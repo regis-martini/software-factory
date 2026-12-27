@@ -218,6 +218,20 @@ class TestFactory(unittest.TestCase):
             self.fail('coder.md has no shell "*" rule')
         self.assertIn('resource: "git add *"', "\n".join(lines))
 
+    def test_agent_models_mixed_with_fallback(self):
+        # Mixed-model strategy: per-agent pin beats env/default; fast primary
+        # gets the local Ollama model appended as automatic fallback.
+        import runner as runner_mod
+        cfg = {"models": {"default": "opencode/muse-ember-1.1-free",
+                          "per_agent": {"test-engineer": "ollama/qwen3:8b"}}}
+        self.assertEqual(runner_mod._agent_models(cfg, "coder", {}),
+                         ["opencode/muse-ember-1.1-free", "ollama/qwen3:8b"])
+        self.assertEqual(runner_mod._agent_models(cfg, "test-engineer", {}),
+                         ["ollama/qwen3:8b"])  # pinned local: no duplicate fallback
+        self.assertEqual(runner_mod._agent_models(cfg, "test-engineer", {"FACTORY_MODEL": "x/y"}),
+                         ["ollama/qwen3:8b"])  # per-agent pin beats env override
+        self.assertEqual(runner_mod._agent_models({}, "coder", {}), [None])  # frontmatter default
+
     def test_agent_log_appended_not_clobbered(self):
         import runner as runner_mod
         from unittest.mock import patch
