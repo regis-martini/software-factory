@@ -1,48 +1,31 @@
-// platform/accounts.service.ts
-
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { Account, AccountDocument } from './account.schema';
+import { Account } from './accounts.schema';
 import { AuditService } from './audit.service';
-import { AuditRecord } from './audit.schema';
 
 @Injectable()
 export class AccountsService {
   constructor(
-    @InjectModel(Account.name) private accountModel: Model<AccountDocument>,
-    private auditService: AuditService,
+    @InjectModel('Account') private readonly accountModel: Model<Account>,
+    private readonly auditService: AuditService,
   ) {}
 
-  async createAccount(email: string, password: string): Promise<AccountDocument> {
-    // Validate account uniqueness
-    const existingAccount = await this.accountModel.findOne({ email });
+  async createAccount(email: string): Promise<Account> {
+    const existingAccount = await this.accountModel.findOne({ email }).exec();
     if (existingAccount) {
-      throw new Error('Account with this email already exists');
+      throw new Error('Account already exists');
     }
 
-    // Hash password (simplified for example)
-    const hashedPassword = password;
+    const account = new this.accountModel({ email });
+    await account.save();
 
-    // Create new account
-    const newAccount = new this.accountModel({
-      email,
-      password: hashedPassword,
-      createdAt: new Date(),
-    });
+    await this.auditService.log(
+      'CREATE_ACCOUNT',
+      { email },
+      'Account created',
+    );
 
-    // Log audit trail
-    const auditRecord: AuditRecord = {
-      action: 'CREATE_ACCOUNT',
-      user: email,
-      timestamp: new Date(),
-      details: {
-        email,
-        status: 'ACTIVE',
-      },
-    };
-    await this.auditService.logAudit(auditRecord);
-
-    return await newAccount.save();
+    return account;
   }
 }

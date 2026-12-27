@@ -1,8 +1,7 @@
 {
   "type": "mongodb",
-  "url": "mongodb://localhost:27017/insurance-backend",
-  "useNewUrlParser": true,
-  "useUnifiedTopology": true,
+  "url": "mongodb://localhost:27017/test",
+  "entities": ["platform/**/*.entity{.ts,.js}"],
   "synchronize": true,
   "logging": true
 }

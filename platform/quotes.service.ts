@@ -1,48 +1,47 @@
-// platform/quotes.service.ts
-import { ProductConfig } from './products';
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { Quote } from './quotes.schema';
+import { AuditService } from './audit.service';
+import { ProductsService } from './products.service';
 
-export interface Quote {
-  id: string;
-  sumInsured: number; // cents
-  annualPremium: number; // cents
-  startDate: Date;
-  endDate: Date;
-  status: 'ACTIVE';
-}
+@Injectable()
+export class QuotesService {
+  constructor(
+    @InjectModel('Quote') private readonly quoteModel: Model<Quote>,
+    private readonly productsService: ProductsService,
+    private readonly auditService: AuditService,
+  ) {}
 
-export class QuoteService {
-  constructor(private readonly products: ProductConfig[]) {}
+  async generateQuote(sumInsured: number, product: string): Promise<Quote> {
+    const productConfig = await this.productsService.getProductConfig(product);
+    const ratePerThousand = productConfig.ratePerThousand;
+    const minimumAnnualPremium = productConfig.minimumAnnualPremium;
 
-  generateQuote(sumInsuredEuros: number, startDate: Date, endDate: Date): Quote {
-    // Convert euros to cents
-    const sumInsuredCents = sumInsuredEuros * 100;
-
-    // Find applicable product config
-    const product = this.products.find(p => 
-      p.startDate <= startDate && p.endDate >= endDate
+    // Calculate annual premium
+    const annualPremium = Math.max(
+      Math.round((sumInsured / 1000) * ratePerThousand),
+      minimumAnnualPremium
     );
 
-    if (!product) {
-      throw new Error('No matching product configuration');
-    }
+    // Create quote with 12-month term
+    const quote = new this.quoteModel({
+      sumInsured,
+      product,
+      annualPremium,
+      termStart: new Date(),
+      termEnd: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+      status: 'ACTIVE',
+    });
 
-    // Calculate premium using domain rules
-    const ratePerThousand = product.ratePerThousand;
-    const calculatedPremium = Math.max(
-      Math.round((sumInsuredCents / 1000) * ratePerThousand),
-      product.minAnnualPremium
+    await quote.save();
+
+    await this.auditService.log(
+      'CREATE_QUOTE',
+      { sumInsured, product, annualPremium },
+      'Quote generated with calculated premium'
     );
 
-    // Ensure monetary precision (AC-7)
-    const annualPremium = Math.round(calculatedPremium);
-
-    return {
-      id: `quote-${Date.now()}`,
-      sumInsured: sumInsuredCents,
-      annualPremium: annualPremium,
-      startDate,
-      endDate,
-      status: 'ACTIVE'
-    };
+    return quote;
   }
 }
