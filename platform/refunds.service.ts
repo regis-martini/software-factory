@@ -1,51 +1,34 @@
-// refunds.service.ts
+import { Injectable } from '@nestjs/common';
+import { RefundDto } from './dto/refund.dto';
+import { Policy } from '../policies/policy.model';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
 
-import { Policy } from './policies.model';
-import { Product } from './products.model';
-import { dateUtils } from './date-utils';
-import { auditService } from './audit.service';
+@Injectable()
+export class RefundService {
+  constructor(
+    @InjectModel('Policy') private readonly policyModel: Model<Policy>
+  ) {}
 
-export interface RefundCalculation {
-  refundAmountCents: number;
-  finalInstallmentCents: number | null;
-  auditTrail: string[];
-}
+  async calculateRefund(policyId: string): Promise<number> {
+    const policy = await this.policyModel.findById(policyId);
+    if (!policy) throw new Error('Policy not found');
 
-export function calculateRefund(
-  policy: Policy,
-  effectiveDate: Date,
-  product: Product
-): RefundCalculation {
-  const daysInPolicyYear = dateUtils.getDaysInPolicyYear(policy.startDate, policy.endDate);
-  const daysCovered = dateUtils.getDaysCovered(policy.startDate, effectiveDate);
-  
-  // Calculate earned premium
-  const earnedPremiumCents = Math.round(
-    (policy.annualPremiumCents * daysCovered) / daysInPolicyYear
-  );
-  
-  // Calculate refund
-  const refundAmountCents = policy.totalPaidCents - earnedPremiumCents - product.cancellationFeeCents;
-  
-  let finalInstallmentCents = null;
-  if (refundAmountCents < 0) {
-    finalInstallmentCents = Math.abs(refundAmountCents);
-    refundAmountCents = 0;
+    // Calculate refund using formula from REQ-4
+    const totalPaid = policy.totalPaid;
+    const earnedPremium = policy.earnedPremium;
+    const cancellationFee = policy.cancellationFee;
+    
+    let refundAmount = totalPaid - earnedPremium - cancellationFee;
+    
+    // Apply refund rules from AC-4
+    if (refundAmount < 0) {
+      refundAmount = Math.abs(refundAmount);
+      // Apply to final installment due on effective date
+      policy.installments[policy.installments.length - 1].amount += refundAmount;
+      await policy.save();
+    }
+
+    return refundAmount;
   }
-  
-  // Record audit trail
-  const auditTrail = [
-    `Refund calculated: ${refundAmountCents} cents`,
-    `Earned premium: ${earnedPremiumCents} cents`,
-    `Cancellation fee: ${product.cancellationFeeCents} cents`,
-    `Final installment: ${finalInstallmentCents || 'none'} cents`
-  ];
-  
-  auditService.logAuditTrail(policy.id, auditTrail);
-  
-  return {
-    refundAmountCents,
-    finalInstallmentCents,
-    auditTrail
-  };
 }
