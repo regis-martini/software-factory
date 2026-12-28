@@ -34,11 +34,13 @@ def load_config(root: Path) -> dict:
     cfg = root / "factory" / "config" / "factory.yaml"
     return yaml_parse(cfg.read_text()) if cfg.exists() else {}
 
+SKIP_DIRS = {"node_modules", "dist", "build", ".git", "coverage"}
+
 def scan_float_money(platform: Path):
     findings = []
     if not platform.exists(): return findings
     for f in platform.rglob("*"):
-        if not f.is_file() or f.suffix not in TEXT_SUFFIXES or ".git" in f.parts: continue
+        if not f.is_file() or f.suffix not in TEXT_SUFFIXES or SKIP_DIRS.intersection(f.parts): continue
         for n, line in enumerate(f.read_text(errors="ignore").splitlines(), 1):
             for pat, why in FLOAT_PATTERNS:
                 if pat.search(line):

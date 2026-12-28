@@ -79,6 +79,13 @@ class TestFactory(unittest.TestCase):
             ch = {c["check"]: c["status"] for c in res["checks"]}
             self.assertEqual(ch["float_money"], "FAIL")
             self.assertFalse(res["passed"])
+        # Build artifacts / dependencies on disk must not be scanned (platform/node_modules
+        # legitimately contains parseFloat/toFixed in library code).
+        with tempfile.TemporaryDirectory() as td:
+            plat = Path(td) / "platform"; (plat / "node_modules" / "lib").mkdir(parents=True)
+            (plat / "node_modules" / "lib" / "x.js").write_text("parseFloat(y); z.toFixed(2)\n")
+            (plat / "ok.ts").write_text("const premiumCents: number = 1200;\n")
+            self.assertEqual(quality_gates.scan_float_money(plat), [])
 
     def test_dry_run_pauses_and_resumes(self):
         rid = "test-trivial-run"
