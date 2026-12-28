@@ -18,16 +18,13 @@ final installment, `PENDING_CANCELLATION` → `CANCELLED` transitions.
 
 ## Layout (read this before exploring)
 
-The tree contains successive factory iterations, so expect duplicates:
+One implementation only — the root TypeScript/NestJS graph wired from `main.ts`:
 
 | Path | What it is |
 |---|---|
 | `main.ts`, `app.module.ts` (root) | NestJS entry point (listens on port 3000) |
 | `controllers/` | HTTP controllers wired in `PoliciesModule` (quotes, policies/+cancel, accounts, payments, refunds) |
-| `src/` | Earlier NestJS scaffold iteration (services, models, `src/main.ts`) |
-| `cancellation*`, `premium-calculator.ts`, `policies.service.ts`, `refunds.*`, `payment-provider.*` (root) | IP-101 cancellation/refund implementation |
-| `main.go`, `go.mod`, `productconfig/`, `payment/`, `models/`, `config/` | Go service (small HTTP binary; see Go section below) |
-| `quote/`, `src/account_service.go` | Archived Go fragments from Part 2 — internally inconsistent generations, excluded from the build via `//go:build ignore` (see Limitations) |
+| `cancellation.service.ts`, `policies.service.ts`, `quotes.service.ts`, `payment-provider.service.ts`, `products.service.ts`, `audit.service.ts` (root) | Core services incl. IP-101 cancellation/refund |
 | `products.json` | Runtime product configuration actually loaded |
 | `swagger.yaml` | Part 2 API contract (`/accounts`, `/quotes`, `/policies`, `/payments`) |
 | `openapi.yaml` | IP-101 contract (`POST /policies/{policyId}/cancel`, `GET /refunds/{policyId}`) |
@@ -37,7 +34,6 @@ The tree contains successive factory iterations, so expect duplicates:
 ## Prerequisites
 
 - **Node.js 20+** and npm (for the TypeScript/NestJS app)
-- Go 1.22+ only if you want to experiment with the Go fragments
 
 ## Running the platform
 
@@ -72,25 +68,6 @@ Once running:
 
 See `swagger.yaml` (Part 2 endpoints) and `openapi.yaml` (IP-101 endpoints) for contracts.
 
-## Running the Go service (alternative implementation)
-
-Requires Go 1.22+. The Go binary serves the product-config loader and the mocked
-payment provider as a small HTTP service (it is not the canonical API):
-
-```bash
-cd platform
-make build   # go build -o platform-go .
-make test    # go test ./...  (archived fragments excluded)
-make start   # PRODUCT_CONFIG_DIR=./config go run .   (PORT env, default 8080)
-curl localhost:8080/health
-curl localhost:8080/products
-curl -X POST localhost:8080/payments/charge -d '{"amountCents":1200}'
-```
-
-Product files for the Go loader live in `config/` (`home_basic.json`,
-`home_comfort.json`); point `PRODUCT_CONFIG_DIR` at any directory of per-product
-JSON files with `name`, `rate_per_thousand`, `min_premium`, `optional_coverages`.
-
 ## Configuration
 
 Products are loaded from `products.json` (`ratePerThousand`, minimum premium,
@@ -117,20 +94,11 @@ themselves were smoke-tested manually over HTTP; see Boot status above.)
 
 ## Known limitations (honest list)
 
-- **Go implementation is partial**: `main.go` + `productconfig/` + `payment/` +
-  `models/` build, vet, and serve (`/health`, `/products`, `/payments/charge` on
-  `PORT`, default 8080 — see below), but `quote/` and `src/account_service.go` are
-  archived fragments (three incompatible generations fused in one package; tests that
-  contradict their own assertions) excluded via `//go:build ignore`. The NestJS app
-  above remains the canonical implementation; accounts there use an in-memory dev
-  store, and `PoliciesService.createPolicyFromQuote` defaults `accountId` to
-  `synthetic-account` when the quote carries none.
-- **Duplicate implementations** (root vs `src/`, TypeScript vs Go) from successive runs;
-  the root NestJS app is the intended entry point.
+- **Single implementation**: only the root TypeScript/NestJS graph (see Layout) is
+  maintained; earlier Go fragments and duplicate TS iterations were removed. Accounts
+  use an in-memory dev store, and `PoliciesService.createPolicyFromQuote` defaults
+  `accountId` to `synthetic-account` when the quote carries none.
 - **`tsconfig.json` includes only the entry point** (`main.ts` + its import graph), so
-  `npm run build` passes despite broken dead iterations elsewhere in the tree — those
-  files are not type-checked by the build.
-- **Tests have not been executed in CI** (factory gate had test/lint/typecheck `SKIP`ped);
-  `start.sh` runs its two npm scripts sequentially, so the payment-provider line only
-  executes after the API server exits.
+  `npm run build` type-checks the working graph only.
+- **Tests have not been executed in CI** (factory gate had test/lint/typecheck `SKIP`ped).
 - Synthetic data only; the payment provider is a mock (no real money, no card data).

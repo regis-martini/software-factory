@@ -1,4 +1,0 @@
-# Config for Home Insurance Platform
-# Environment variables for payment provider status
-PAYMENT_SUCCESS: true
-PAYMENT_FAILURE: false

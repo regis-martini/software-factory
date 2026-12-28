@@ -1,6 +1,0 @@
-{
-  "name": "HOME_COMFORT",
-  "rate_per_thousand": 220,
-  "min_premium": 9000,
-  "optional_coverages": ["BICYCLE_THEFT", "GLASS_BREAKAGE"]
-}

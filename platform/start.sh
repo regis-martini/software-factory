@@ -1,6 +1,6 @@
 #!/bin/bash
-# Start the platform
+# Start the platform (TypeScript/NestJS, port 3000)
+set -e
 npm install
 npm run build
-npm run start:api
-npm run start:payment-provider
+npm run start

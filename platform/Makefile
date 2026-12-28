@@ -1,13 +1,12 @@
-# Go service (see main.go). The canonical app implementation is the NestJS
-# app in main.ts — run that with `npm run start`. These targets build/run
-# the Go fragments (productconfig + mocked payment) as a small HTTP service.
+# TypeScript/NestJS platform (the only implementation).
+# `make start` runs the API on http://localhost:3000
 build:
-	go build -o platform-go .
+	npm run build
 
 test:
-	go test ./...
+	npm test
 
 start:
-	PRODUCT_CONFIG_DIR=./config go run .
+	npm run start
 
 all: build test

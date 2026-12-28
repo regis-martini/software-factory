@@ -1,6 +1,0 @@
-{
-  "name": "HOME_BASIC",
-  "rate_per_thousand": 150,
-  "min_premium": 6000,
-  "optional_coverages": ["BICYCLE_THEFT"]
-}
