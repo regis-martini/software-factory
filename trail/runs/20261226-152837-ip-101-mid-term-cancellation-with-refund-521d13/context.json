@@ -1,0 +1,62 @@
+{
+  "query": "# IP-101: Mid-term cancellation with refund\n\nAs a policyholder, I want to cancel my active policy before its end date, so that I stop\npaying for cover I no longer need and get back what I paid for unused cover.\n\n## Context\n\nThis ticket extends the existing platform (`platform/`, delivered by the Part 2 run\n`20261226-012113-part2-platform-specification-d42810`). It builds on what already exists:\n\n- Policies are `ACTIVE` from issue, with a start date, an end date (start + 12 months),\n  an annual premium, and 12 monthly installments (amount = floor(annualPremium / 12),\n  remaining cents on the first installment; installment n due start + (n\u22121) months).\n- Product configuration is JSON-supplied and already carries the fields this ticket uses:\n  `noticePeriodDays` (HOME_BASIC: 30, HOME_COMFORT: 0) and `cancellationFee`\n  (HOME_BASIC: 0 cents, HOME_COMFORT: 1500 cents). All amounts are integer euro cents.\n- Payments go through the mocked payment provider; monetary values are integer cents\n  everywhere, rounded half-up to the cent unless stated otherwise (DOMAIN.md).\n\n## Acceptance criteria\n\n1. An ACTIVE policy can be cancelled with a requested cancellation date and a reason.\n2. The requested date can't be in the past and can't be after the policy end date.\n3. The product's notice period applies: the earliest allowed effective date is the day of\n   the request + `noticePeriodDays`. If the requested date is earlier, the effective date\n   moves to the earliest allowed date and the response says so.\n4. Earned premium = annual premium \u00d7 days covered from the start date until the effective\n   date / days in the policy year.\n5. Refund = total paid \u2212 earned premium \u2212 the product's cancellation fee.\n6. If the refund is negative, nothing is refunded and the missing amount becomes a final\n   installment due on the effective date.\n7. Installments due on or after the effective date are no longer collected.\n8. Before the effective date the policy is `PENDING_CANCELLATION`. From the effe",
+  "context_version": {
+    "git_sha": "52d6b9cb33ed48c311d2ca1938d8ccda3fc48ca3",
+    "docs": {
+      "specs/IP-101-mid-term-cancellation-with-refund.md": "ceaccacccb2d",
+      "DOMAIN.md": "d887d96bdcb6",
+      "specs/part2-platform-specification.md": "5b3cc9cedf9b",
+      "AGENTS.md": "106f18f73598"
+    }
+  },
+  "snippets": [
+    {
+      "file": "specs/IP-101-mid-term-cancellation-with-refund.md",
+      "line": 3,
+      "score": 10,
+      "snippet": "\nAs a policyholder, I want to cancel my active policy before its end date, so that I stop\npaying for cover I no longer need and get back what I paid for unused cover."
+    },
+    {
+      "file": "DOMAIN.md",
+      "line": 19,
+      "score": 9,
+      "snippet": "- Cancellation (mid-term): refund = unearned premium from cancellation effective date\n  (after notice period) to term end, rounded half-up; earned premium = premium \u2212 refund.\n  Status transitions and notice-period date shifting are ticket-specific \u2014 follow the ticket."
+    },
+    {
+      "file": "specs/IP-101-mid-term-cancellation-with-refund.md",
+      "line": 17,
+      "score": 9,
+      "snippet": "  (HOME_BASIC: 0 cents, HOME_COMFORT: 1500 cents). All amounts are integer euro cents.\n- Payments go through the mocked payment provider; monetary values are integer cents\n  everywhere, rounded half-up to the cent unless stated otherwise (DOMAIN.md)."
+    },
+    {
+      "file": "DOMAIN.md",
+      "line": 10,
+      "score": 8,
+      "snippet": "  amount = floor(annualPremium / 12) in cents, remaining cents added to the **first**\n  installment; installment n due start + (n\u22121) months; payments via mocked provider that can\n  succeed or fail; per-policy schedule + paid-vs-due-to-date balance. Cancellation tickets may"
+    },
+    {
+      "file": "specs/part2-platform-specification.md",
+      "line": 70,
+      "score": 8,
+      "snippet": "- The premium is calculated yearly and paid monthly: 12 installments.\n- Installment amount = annual premium / 12, rounded down to the cent. Any remaining cents are\n  added to the **first** installment, so the 12 installments add up exactly to the annual premium."
+    },
+    {
+      "file": "specs/part2-platform-specification.md",
+      "line": 73,
+      "score": 8,
+      "snippet": "- Installment _n_ is due on the start date + (n \u2212 1) months.\n- Payments go through a mocked payment provider. Paying an installment can succeed or fail,\n  and the mock has to support both outcomes."
+    },
+    {
+      "file": "AGENTS.md",
+      "line": 7,
+      "score": 7,
+      "snippet": "- Rounding: half-up to the nearest cent unless a spec explicitly states otherwise.\n- Monthly installments (Part 2 spec): amount = annual premium / 12 rounded **down**;\n  any remaining cents are added to the **first** installment so the 12 sum exactly to the"
+    },
+    {
+      "file": "AGENTS.md",
+      "line": 10,
+      "score": 7,
+      "snippet": "  premium; installment n due start + (n\u22121) months. (Later cancellation tickets may adjust the\n  final installment, incl. negative where a refund exceeds installments already paid.)\n- Premium formula, notice periods, earned-premium and cancellation rules come from the"
+    }
+  ]
+}

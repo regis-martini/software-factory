@@ -1,0 +1,9 @@
+[0m
+> designer · qwen3:8b
+[0m→ [0mRead trail/runs/20261226-012113-part2-platform-specification-d42810/requirements.md 
+[0m→ [0mRead specs/part2-platform-specification.md 
+> designer · qwen3:8b
+[0m← [0mWrite trail/runs/20261226-012113-part2-platform-specification-d42810/design.md
+Wrote file successfully: trail/runs/20261226-012113-part2-platform-specification-d42810/design.md
+> designer · qwen3:8b
+**Summary**: The design adopts TypeScript/NestJS for its modular, scalable architecture and type safety, critical for financial calculations. Microservices handle accounts, products, quotes, policies, payments, and audit trails, with PostgreSQL ensuring ACID compliance for financial data. All monetary values are stored as integer cents to avoid floating-point errors. The API uses REST/GraphQL with strict JSON schemas, and a mocked payment provider simulates success/failure for testing. Audit trails are append-only, logging all changes with timestamps and user identifiers. Key decisions prioritize precision (cents storage), regulatory traceability (PostgreSQL audit logs), and testability (mocked payments). Open questions remain about partial refunds, retry logic, and optional coverage pricing.

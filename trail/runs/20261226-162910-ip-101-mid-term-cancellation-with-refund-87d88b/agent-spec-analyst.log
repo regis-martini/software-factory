@@ -1,0 +1,11 @@
+
+# agent=spec-analyst model=ollama/qwen3:8b cwd=/home/grumpymonk/Desktop/codebase/software-factory at=2026-12-26T15:29:11Z prompt='Run 20261226-162910-ip-101-mid-term-cancellation-with-refund-87d88b: FIRST read the spec file at /home/grumpymonk/Desktop/codebase/software-factory/specs/IP-101-mid-term-cancellation-with-refund.md wi'
+[0m
+> spec-analyst · qwen3:8b
+[0m→ [0mRead specs/IP-101-mid-term-cancellation-with-refund.md [90m[limit=2000][0m
+> spec-analyst · qwen3:8b
+[0m← [0mWrite trail/runs/20261226-162910-ip-101-mid-term-cancellation-with-refund-87d88b/requirements.md
+Wrote file successfully: trail/runs/20261226-162910-ip-101-mid-term-cancellation-with-refund-87d88b/requirements.md
+> spec-analyst · qwen3:8b
+**Summary**  
+The requirements.md file has been successfully overwritten with structured requirements (REQ-1 to REQ-9), testable acceptance criteria (AC-1 to AC-9), and ambiguities. Key rules from the spec include cancellation date validation, notice period adjustments, earned premium calculation with day-count conventions, refund logic (including negative refund handling), installment waivers, and product-specific fee application. Ambiguities identified include the exact method for calculating "days in policy year" (365/366) and how negative refunds interact with final installments. All monetary values are enforced as integer cents with half-up rounding. The file is ready for code generation and testing.

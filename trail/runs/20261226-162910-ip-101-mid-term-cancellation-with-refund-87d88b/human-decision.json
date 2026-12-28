@@ -1,0 +1,12 @@
+{
+  "gate": "pre_merge",
+  "decision": "approve",
+  "human": "regis",
+  "at": "2026-12-27T14:31:31Z",
+  "approved_artifact_hashes": {
+    "requirements.md": "f28e1481cbcda33c",
+    "design.md": "ea7ea4b0266c334c",
+    "analysis.md": "c21afbe4bce4c839",
+    "specs/IP-101-mid-term-cancellation-with-refund.md": "ceaccacccb2d680e"
+  }
+}

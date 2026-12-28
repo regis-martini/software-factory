@@ -1,0 +1,12 @@
+{
+  "gate": "escalation",
+  "decision": "request-changes",
+  "human": "regis",
+  "at": "2026-12-25T13:09:22Z",
+  "approved_artifact_hashes": {
+    "requirements.md": "f42395a2be5ad134",
+    "design.md": "c202095684dc431b",
+    "analysis.md": "a5c86d88bea90fed",
+    "specs/part2-platform-specification.md": "5b3cc9cedf9b286a"
+  }
+}

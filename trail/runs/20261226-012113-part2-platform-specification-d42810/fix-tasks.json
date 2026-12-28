@@ -1,0 +1,42 @@
+[
+  {
+    "id": "F-1",
+    "title": "coder.md: shell * ask->deny, write-tool-first rules, steps 50",
+    "depends_on": [],
+    "files": [".opencode/agents/coder.md"],
+    "acceptance_criteria": ["T-6 coder uses write tool instead of narrating shell heredocs in headless opencode run"],
+    "testable_outcome": "grep shows shell * effect deny, no effect: ask in file, git allows retained after deny"
+  },
+  {
+    "id": "F-2",
+    "title": "runner.py: append agent logs with header instead of clobbering",
+    "depends_on": [],
+    "files": ["factory/runner.py"],
+    "acceptance_criteria": ["agent-coder.log preserves every task/retry transcript"],
+    "testable_outcome": "two fake agent calls -> one log containing two headers"
+  },
+  {
+    "id": "F-3",
+    "title": "runner.py: coder prompt bans heredoc/shell file creation, first call = write",
+    "depends_on": [],
+    "files": ["factory/runner.py"],
+    "acceptance_criteria": ["T-6 prompt no longer leaves shell-creation as an attractive path"],
+    "testable_outcome": "captured coder prompt contains 'heredoc' ban and 'first tool call must be a write'"
+  },
+  {
+    "id": "F-4",
+    "title": "Regression tests for F-1..F-3",
+    "depends_on": ["F-1", "F-2", "F-3"],
+    "files": ["tests/test_factory.py"],
+    "acceptance_criteria": ["no regression of tool-use failure"],
+    "testable_outcome": "python3 -m pytest tests/ -q green, incl. test_coder_shell_not_ask and log-append test"
+  },
+  {
+    "id": "F-5",
+    "title": "Live one-file probe, then resume failed run at implementation",
+    "depends_on": ["F-4"],
+    "files": [],
+    "acceptance_criteria": ["AC-6/T-6 Mocked Payment Provider produces file changes on attempt 1"],
+    "testable_outcome": "probe file exists; resumed run passes T-6 snapshot check and reaches verification"
+  }
+]

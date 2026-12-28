@@ -1,0 +1,161 @@
+{
+  "run_id": "20261226-152837-ip-101-mid-term-cancellation-with-refund-521d13",
+  "mode": "live",
+  "status": "completed",
+  "stage_index": 8,
+  "retries": 0,
+  "cost_usd": 0.0,
+  "tokens": 680,
+  "started_at": "2026-12-26T14:28:37Z",
+  "risk": "normal",
+  "history": [
+    {
+      "stage": "intake",
+      "agent": "traceability-recorder",
+      "action": "run created; context snapshot taken",
+      "gate_outcome": "",
+      "at": "2026-12-26T14:28:37Z"
+    },
+    {
+      "stage": "intake",
+      "agent": "spec-analyst",
+      "action": "extracted requirements",
+      "gate_outcome": "blocked",
+      "at": "2026-12-26T14:33:15Z"
+    },
+    {
+      "stage": "analysis",
+      "agent": "spec-analyst",
+      "action": "wrote analysis",
+      "gate_outcome": "blocked",
+      "at": "2026-12-26T14:33:15Z"
+    },
+    {
+      "stage": "ambiguity",
+      "agent": "human",
+      "action": "paused at human gate",
+      "gate_outcome": "awaiting_human",
+      "at": "2026-12-26T14:33:15Z"
+    },
+    {
+      "stage": "ambiguity",
+      "agent": "human",
+      "action": "human decision: approve",
+      "gate_outcome": "approve",
+      "at": "2026-12-26T14:46:31Z"
+    },
+    {
+      "stage": "analysis",
+      "agent": "human",
+      "action": "ambiguity accepted by human",
+      "gate_outcome": "approve",
+      "at": "2026-12-26T14:46:31Z"
+    },
+    {
+      "stage": "design",
+      "agent": "designer",
+      "action": "wrote design",
+      "gate_outcome": "",
+      "at": "2026-12-26T14:46:31Z"
+    },
+    {
+      "stage": "design",
+      "agent": "human",
+      "action": "paused at human gate",
+      "gate_outcome": "awaiting_human",
+      "at": "2026-12-26T14:46:31Z"
+    },
+    {
+      "stage": "design",
+      "agent": "human",
+      "action": "human decision: approve",
+      "gate_outcome": "approve",
+      "at": "2026-12-26T14:47:52Z"
+    },
+    {
+      "stage": "plan",
+      "agent": "planner",
+      "action": "wrote plan",
+      "gate_outcome": "",
+      "at": "2026-12-26T14:54:19Z"
+    },
+    {
+      "stage": "implementation",
+      "agent": "coder",
+      "action": "implemented tasks",
+      "gate_outcome": "",
+      "at": "2026-12-26T15:08:35Z"
+    },
+    {
+      "stage": "verification",
+      "agent": "quality-gatekeeper",
+      "action": "ran quality gates",
+      "gate_outcome": "pass",
+      "at": "2026-12-26T15:08:35Z"
+    },
+    {
+      "stage": "review",
+      "agent": "reviewer",
+      "action": "reviewed diff",
+      "gate_outcome": "pass",
+      "at": "2026-12-26T15:13:59Z"
+    },
+    {
+      "stage": "pre_merge",
+      "agent": "human",
+      "action": "paused at human gate",
+      "gate_outcome": "awaiting_human",
+      "at": "2026-12-26T15:13:59Z"
+    },
+    {
+      "stage": "pre_merge",
+      "agent": "human",
+      "action": "human decision: approve",
+      "gate_outcome": "approve",
+      "at": "2026-12-26T15:23:07Z"
+    },
+    {
+      "stage": "merge",
+      "agent": "traceability-recorder",
+      "action": "finalised run",
+      "gate_outcome": "merged",
+      "at": "2026-12-26T15:23:07Z"
+    }
+  ],
+  "spec_relative": "specs/IP-101-mid-term-cancellation-with-refund.md",
+  "context_version": {
+    "git_sha": "52d6b9cb33ed48c311d2ca1938d8ccda3fc48ca3",
+    "retrieved": [
+      "AGENTS.md",
+      "DOMAIN.md",
+      "specs/IP-101-mid-term-cancellation-with-refund.md",
+      "specs/part2-platform-specification.md"
+    ],
+    "retrieved_hashes": {
+      "specs/IP-101-mid-term-cancellation-with-refund.md": "ceaccacccb2d",
+      "DOMAIN.md": "d887d96bdcb6",
+      "specs/part2-platform-specification.md": "5b3cc9cedf9b",
+      "AGENTS.md": "106f18f73598"
+    }
+  },
+  "parent_session": "",
+  "worktree": "/home/grumpymonk/Desktop/codebase/software-factory/trail/runs/20261226-152837-ip-101-mid-term-cancellation-with-refund-521d13/worktree",
+  "acceptance_criteria": [
+    "AC-1",
+    "AC-2",
+    "AC-3",
+    "AC-4",
+    "AC-5",
+    "AC-6",
+    "AC-7"
+  ],
+  "ambiguities": [
+    "How are days in policy year calculated (exact days vs calendar days)?",
+    "What happens if cancellation request is made during a payment grace period?",
+    "How are optional coverages handled in refund calculations?",
+    "Are there any exceptions to the notice period rules for special cases?"
+  ],
+  "gate": "pre_merge",
+  "architectural": true,
+  "design_gate_reason": "risk_or_architecture"
+}

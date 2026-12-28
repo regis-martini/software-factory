@@ -1,0 +1,63 @@
+{
+  "query": "# Part 2: Platform specification\n\nBuild a backend platform for home contents insurance that manages accounts, policies and\npayments. No UI is needed. An API is enough.\n\nThe platform will be developed and run by several teams over time.\n\n## Stack\n\nGo or TypeScript with NestJS. Everything else (architecture, number of services, repository\nlayout, database, communication between components) is your decision, and we want to hear\nwhy you made it.\n\n## Accounts\n\n- An account represents a policyholder: first name, last name, email, date of birth, postal address.\n- One account can hold several policies.\n- Accounts can be created, read and updated.\n- Use synthetic data only.\n\n## Products\n\nThe platform sells two products. Treat this configuration as given:\n\n```json\n[\n  {\n    \"code\": \"HOME_BASIC\",\n    \"name\": \"Home Contents Basic\",\n    \"ratePerThousand\": 150,\n    \"minimumAnnualPremium\": 6000,\n    \"noticePeriodDays\": 30,\n    \"cancellationFee\": 0,\n    \"optionalCoverages\": [\n      { \"code\": \"BICYCLE_THEFT\", \"name\": \"Bicycle theft\", \"annualPremium\": 3600 }\n    ]\n  },\n  {\n    \"code\": \"HOME_COMFORT\",\n    \"name\": \"Home Contents Comfort\",\n    \"ratePerThousand\": 220,\n    \"minimumAnnualPremium\": 9000,\n    \"noticePeriodDays\": 0,\n    \"cancellationFee\": 1500,\n    \"optionalCoverages\": [\n      { \"code\": \"BICYCLE_THEFT\", \"name\": \"Bicycle theft\", \"annualPremium\": 3600 },\n      { \"code\": \"GLASS_BREAKAGE\", \"name\": \"Glass breakage\", \"annualPremium\": 2400 }\n    ]\n  }\n]\n```\n\nAll amounts are in euro cents. `ratePerThousand` is in cents per \u20ac1,000 of sum insured per year.\n\n## Quotes and policies\n\n- A quote is requested for an account, a product, a sum insured (\u20ac10,000 to \u20ac200,000) and a\n  start date (today or later, at most 90 days ahead).\n- Annual premium = max(sumInsured / 1000 \u00d7 ratePerThousand, minimumAnnualPremium),\n  rounded half-up to the cent.\n- A quote can be issued as a policy. A policy covers 12 months: the end date is the start date\n  + 12 months, and cover ends at the start of the end dat",
+  "context_version": {
+    "git_sha": "ec24bd5273909e95885e9ce49690d5b544ae2b49",
+    "docs": {
+      "specs/part2-platform-specification.md": "5b3cc9cedf9b",
+      "DOMAIN.md": "d887d96bdcb6",
+      "AGENTS.md": "106f18f73598",
+      "docs/PLATFORM_ARCH.md": "777b2c6e1914",
+      "docs/FACTORY.md": "db1c74ec0f87"
+    }
+  },
+  "snippets": [
+    {
+      "file": "specs/part2-platform-specification.md",
+      "line": 16,
+      "score": 11,
+      "snippet": "\n- An account represents a policyholder: first name, last name, email, date of birth, postal address.\n- One account can hold several policies."
+    },
+    {
+      "file": "DOMAIN.md",
+      "line": 13,
+      "score": 10,
+      "snippet": "  later adjust/negate the final installment.\n- Quotes/policies (Part 2): sum insured \u20ac10,000\u2013\u20ac200,000; start today\u2026+90 days; annual premium\n  = max(sumInsured/1000 \u00d7 ratePerThousand, minimumAnnualPremium) half-up; term start\u2192start+12"
+    },
+    {
+      "file": "specs/part2-platform-specification.md",
+      "line": 53,
+      "score": 10,
+      "snippet": "\nAll amounts are in euro cents. `ratePerThousand` is in cents per \u20ac1,000 of sum insured per year.\n"
+    },
+    {
+      "file": "AGENTS.md",
+      "line": 4,
+      "score": 8,
+      "snippet": "## Domain (see DOMAIN.md for detail)\n- Home-contents insurance backend: accounts, products (JSON config), quotes, policies, payments.\n- **Money is integer cents everywhere.** Never float/Decimal/`toFixed` for money."
+    },
+    {
+      "file": "docs/PLATFORM_ARCH.md",
+      "line": 6,
+      "score": 7,
+      "snippet": "Input spec: [`specs/part2-platform-specification.md`](../specs/part2-platform-specification.md)\n(home-contents insurance backend: accounts, products from JSON config, quotes, policies,\npayments; integer-cent money; monthly installments with remainder on the first installment;"
+    },
+    {
+      "file": "docs/FACTORY.md",
+      "line": 64,
+      "score": 5,
+      "snippet": "```\nNo restart needed: each stage is a fresh `opencode run` invocation, OpenCode live-reloads agent definitions, and the next agent reads your edited files. On resume the runner snapshots your edited artifacts to `approved-<gate>/` and records their SHA-256 prefixes in the trail. Edits to `specs/\u2026` are picked up by designer/planner stages that have not run yet; intake does not re-run unless you start a new run.\n"
+    },
+    {
+      "file": "docs/PLATFORM_ARCH.md",
+      "line": 3,
+      "score": 5,
+      "snippet": "\n_To be written after Part 2 (first factory run on the Platform Specification)._\n"
+    },
+    {
+      "file": "AGENTS.md",
+      "line": 7,
+      "score": 4,
+      "snippet": "- Rounding: half-up to the nearest cent unless a spec explicitly states otherwise.\n- Monthly installments (Part 2 spec): amount = annual premium / 12 rounded **down**;\n  any remaining cents are added to the **first** installment so the 12 sum exactly to the"
+    }
+  ]
+}

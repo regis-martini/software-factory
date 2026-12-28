@@ -1,0 +1,11 @@
+
+# agent=designer model=ollama/qwen3:8b cwd=/home/grumpymonk/Desktop/codebase/software-factory at=2026-12-26T16:20:42Z prompt='Run 20261226-162910-ip-101-mid-term-cancellation-with-refund-87d88b: FIRST read /home/grumpymonk/Desktop/codebase/software-factory/trail/runs/20261226-162910-ip-101-mid-term-cancellation-with-refund-8'
+[0m
+> designer · qwen3:8b
+[0m→ [0mRead trail/runs/20261226-162910-ip-101-mid-term-cancellation-with-refund-87d88b/requirements.md 
+[0m→ [0mRead specs/IP-101-mid-term-cancellation-with-refund.md 
+> designer · qwen3:8b
+[0m← [0mWrite trail/runs/20261226-162910-ip-101-mid-term-cancellation-with-refund-87d88b/design.md
+Wrote file successfully: trail/runs/20261226-162910-ip-101-mid-term-cancellation-with-refund-87d88b/design.md
+> designer · qwen3:8b
+**Summary**: This design implements mid-term cancellation with refund processing, adhering to monetary precision, notice periods, and audit trail requirements. TypeScript/NestJS provides the necessary tooling for regulatory compliance and rapid development, with MongoDB ensuring flexible storage of policies and audit records. The mocked payment provider enables testable refund processing, and ADR decisions document trade-offs between development speed and spec fidelity.

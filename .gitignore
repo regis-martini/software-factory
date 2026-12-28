@@ -1,8 +1,9 @@
 .env
 __pycache__/
 *.pyc
-# Run artifacts and local trail records are runtime evidence, not source.
-trail/runs/*
-!trail/runs/.gitkeep
-trail/audit.jsonl
-trail/decisions.jsonl
+# Run evidence (trail/runs/<run-id>/…: logs, state, gate packets, decisions) and the
+# hash-chained ledgers (trail/audit.jsonl, trail/decisions.jsonl) are deliverables and
+# are committed so the trail is verifiable from a fresh clone. Embedded run worktrees
+# (git checkouts) and unit-test fixture runs (trail/runs/test-*/) are excluded.
+trail/runs/*/worktree/
+trail/runs/test-*/
