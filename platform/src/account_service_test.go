@@ -1,3 +1,5 @@
+//go:build ignore
+
 package account
 
 testutil "github.com/yourorg/platform/testutil"

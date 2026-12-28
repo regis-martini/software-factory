@@ -1,3 +1,5 @@
+//go:build ignore
+
 // quote_test.go
 package quote
 

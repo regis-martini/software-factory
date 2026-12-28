@@ -53,3 +53,5 @@ node_modules/
 !package.json
 !package-lock.json
 dist/
+platform-go
+!config/*.json

@@ -1,15 +1,13 @@
-GIT_COMMIT := $(shell git rev-parse --short HEAD)
-
+# Go service (see main.go). The canonical app implementation is the NestJS
+# app in main.ts — run that with `npm run start`. These targets build/run
+# the Go fragments (productconfig + mocked payment) as a small HTTP service.
 build:
-	go build -o platform
+	go build -o platform-go .
 
 test:
-	go test -v
+	go test ./...
 
 start:
-	go run main.go
+	PRODUCT_CONFIG_DIR=./config go run .
 
-openapi:
-	openapi generate
-
-all: build test start
+all: build test

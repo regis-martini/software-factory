@@ -26,7 +26,8 @@ The tree contains successive factory iterations, so expect duplicates:
 | `controllers/` | HTTP controllers wired in `PoliciesModule` (quotes, policies/+cancel, accounts, payments, refunds) |
 | `src/` | Earlier NestJS scaffold iteration (services, models, `src/main.ts`) |
 | `cancellation*`, `premium-calculator.ts`, `policies.service.ts`, `refunds.*`, `payment-provider.*` (root) | IP-101 cancellation/refund implementation |
-| `*.go` (`product_config.go`, `payment_provider.go`, `quote/`, `src/*_service.go`) | Go iteration fragments from Part 2 (not a runnable Go service today — see Limitations) |
+| `main.go`, `go.mod`, `productconfig/`, `payment/`, `models/`, `config/` | Go service (small HTTP binary; see Go section below) |
+| `quote/`, `src/account_service.go` | Archived Go fragments from Part 2 — internally inconsistent generations, excluded from the build via `//go:build ignore` (see Limitations) |
 | `products.json` | Runtime product configuration actually loaded |
 | `swagger.yaml` | Part 2 API contract (`/accounts`, `/quotes`, `/policies`, `/payments`) |
 | `openapi.yaml` | IP-101 contract (`POST /policies/{policyId}/cancel`, `GET /refunds/{policyId}`) |
@@ -71,6 +72,25 @@ Once running:
 
 See `swagger.yaml` (Part 2 endpoints) and `openapi.yaml` (IP-101 endpoints) for contracts.
 
+## Running the Go service (alternative implementation)
+
+Requires Go 1.22+. The Go binary serves the product-config loader and the mocked
+payment provider as a small HTTP service (it is not the canonical API):
+
+```bash
+cd platform
+make build   # go build -o platform-go .
+make test    # go test ./...  (archived fragments excluded)
+make start   # PRODUCT_CONFIG_DIR=./config go run .   (PORT env, default 8080)
+curl localhost:8080/health
+curl localhost:8080/products
+curl -X POST localhost:8080/payments/charge -d '{"amountCents":1200}'
+```
+
+Product files for the Go loader live in `config/` (`home_basic.json`,
+`home_comfort.json`); point `PRODUCT_CONFIG_DIR` at any directory of per-product
+JSON files with `name`, `rate_per_thousand`, `min_premium`, `optional_coverages`.
+
 ## Configuration
 
 Products are loaded from `products.json` (`ratePerThousand`, minimum premium,
@@ -97,12 +117,14 @@ themselves were smoke-tested manually over HTTP; see Boot status above.)
 
 ## Known limitations (honest list)
 
-- **No `go.mod` committed** (Go fragments only). The NestJS app builds, boots, and the
-  wired controllers respond (see above); accounts use an in-memory dev store, and
-  `PoliciesService.createPolicyFromQuote` defaults `accountId` to `synthetic-account`
-  when the quote carries none.
-- **`Makefile` Go targets are aspirational**: `go build`/`go run main.go` refer to a
-  `main.go` that doesn't exist; the Go files are fragments from an earlier iteration.
+- **Go implementation is partial**: `main.go` + `productconfig/` + `payment/` +
+  `models/` build, vet, and serve (`/health`, `/products`, `/payments/charge` on
+  `PORT`, default 8080 — see below), but `quote/` and `src/account_service.go` are
+  archived fragments (three incompatible generations fused in one package; tests that
+  contradict their own assertions) excluded via `//go:build ignore`. The NestJS app
+  above remains the canonical implementation; accounts there use an in-memory dev
+  store, and `PoliciesService.createPolicyFromQuote` defaults `accountId` to
+  `synthetic-account` when the quote carries none.
 - **Duplicate implementations** (root vs `src/`, TypeScript vs Go) from successive runs;
   the root NestJS app is the intended entry point.
 - **`tsconfig.json` includes only the entry point** (`main.ts` + its import graph), so

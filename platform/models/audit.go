@@ -1,5 +1,11 @@
 package models
 
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
+
 // Audit represents a traceable factory action
 // (agent/human, timestamp, inputs/outputs)
 type Audit struct {

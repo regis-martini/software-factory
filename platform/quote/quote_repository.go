@@ -1,3 +1,5 @@
+//go:build ignore
+
 // quote_repository.go
 package quote
 
