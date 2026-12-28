@@ -1,0 +1,66 @@
+{
+  "query": "# Trivial spec (dry-run smoke test)\n\nAdd a health-check style endpoint description: a `GET /health` operation that\nreturns status \"ok\" for a home-contents insurance backend skeleton.\n\n## Acceptance criteria\n- AC-1: GET /health returns 200 with {\"status\":\"ok\"}.\n- AC-2: The response must not require authentication.\n- AC-3: Money values, where present, are integer cents.\n",
+  "context_version": {
+    "git_sha": "269e07600850969c8c7a37f9dd1d5539af1236d1",
+    "docs": {
+      "platform/node_modules/swagger-ui-dist/swagger-ui-es-bundle-core.js.map": "5d8ccf49fbb0",
+      "platform/node_modules/swagger-ui-dist/swagger-ui.js.map": "edfb2463192f",
+      "platform/node_modules/swagger-ui-dist/swagger-ui-bundle.js": "c2e4a9ef0814",
+      "platform/node_modules/swagger-ui-dist/swagger-ui-es-bundle.js": "eb5860a4aff8",
+      "platform/node_modules/typeorm/browser/driver/mongodb/typings.js.map": "18aa79e6f504",
+      "platform/node_modules/typeorm/driver/mongodb/typings.js.map": "9bb324809a01",
+      "platform/node_modules/swagger-ui-dist/swagger-ui-es-bundle-core.js": "a27834fd6ba3",
+      "platform/node_modules/swagger-ui-dist/swagger-ui.js": "cbd1a3687472"
+    }
+  },
+  "snippets": [
+    {
+      "file": "platform/node_modules/swagger-ui-dist/swagger-ui-es-bundle-core.js.map",
+      "line": 1,
+      "score": 20,
+      "snippet": "{\"version\":3,\"file\":\"swagger-ui-es-bundle-core.js\",\"mappings\":\";uyGAUA,MAAMA,EAAS,EAAQ,KACjBC,EAAU,EAAQ,KAClBC,EACe,mBAAXC,QAAkD,mBAAlBA,OAAY,IAChDA,OAAY,IAAE,8BACd,KAENC,EAAQC,OAASA,OACjBD,EAAQE,WAyTR,SAASA,WAAYC,IACdA,GAAUA,IACbA,EAAS,GAEX,OAAOF,OAAOG,OAAOD,EACvB,EA7TAH,EAAQK,kBAAoB,GAE5B,MAAMC,EAAe,WAwDrB,SAASC,aAAcJ,GACrB,GAAIA,EAASG,EACX,MAAM,IAAIE,WAAW,cAAgBL,EAAS,kCAGhD,MAAMM,EAAM,IAAIC,WAAWP,GAE3B,OADAQ,OAAOC,eAAeH,EAAKR,OAAOY,WAC3BJ,CACT,CAYA,SAASR,OAAQa,EAAKC,EAAkBZ,GAEtC,GAAmB,iBAARW,EAAkB,CAC3B,GAAgC,iBAArBC,EACT,MAAM,IAAIC,UACR,sEAGJ,OAAOC,YAAYH,EACrB,CACA,OAAOI,KAAKJ,EAAKC,EAAkBZ"
+    },
+    {
+      "file": "platform/node_modules/swagger-ui-dist/swagger-ui.js.map",
+      "line": 1,
+      "score": 20,
+      "snippet": "{\"version\":3,\"file\":\"swagger-ui.js\",\"mappings\":\"CAAA,SAAUA,iCAAiCC,EAAMC,GAC1B,iBAAZC,SAA0C,iBAAXC,OACxCA,OAAOD,QAAUD,IACQ,mBAAXG,QAAyBA,OAAOC,IAC9CD,OAAO,GAAIH,GACe,iBAAZC,QACdA,QAAuB,cAAID,IAE3BD,EAAoB,cAAIC,GACzB,CATD,CASGK,MAAM,I,kCCTTH,EAAOD,QAAUK,QAAQ,S,GCCrBC,EAA2B,CAAC,EAGhC,SAASC,oBAAoBC,GAE5B,IAAIC,EAAeH,EAAyBE,GAC5C,QAAqBE,IAAjBD,EACH,OAAOA,EAAaT,QAGrB,IAAIC,EAASK,EAAyBE,GAAY,CAGjDR,QAAS,CAAC,GAOX,OAHAW,EAAoBH,GAAUP,EAAQA,EAAOD,QAASO,qBAG/CN,EAAOD,OACf,CCrBAO,oBAAoBK,EAAKX,IACxB,IAAIY,EAASZ,GAAUA,EAAOa,WAC7B,IAAOb,EAAiB,QACxB,IAAM,EAEP,OADAM,oBAAoBQ,EAAEF,EAAQ,CAAEG,EAAGH,IAC5BA,CAA"
+    },
+    {
+      "file": "platform/node_modules/swagger-ui-dist/swagger-ui-bundle.js",
+      "line": 3,
+      "score": 19,
+      "snippet": "!function webpackUniversalModuleDefinition(o,s){\"object\"==typeof exports&&\"object\"==typeof module?module.exports=s():\"function\"==typeof define&&define.amd?define([],s):\"object\"==typeof exports?exports.SwaggerUIBundle=s():o.SwaggerUIBundle=s()}(this,(()=>(()=>{var o,s,i={69119:(o,s)=>{\"use strict\";Object.defineProperty(s,\"__esModule\",{value:!0}),s.BLANK_URL=s.relativeFirstCharacters=s.whitespaceEscapeCharsRegex=s.urlSchemeRegex=s.ctrlCharactersRegex=s.htmlCtrlEntityRegex=s.htmlEntitiesRegex=s.invalidProtocolRegex=void 0,s.invalidProtocolRegex=/^([^\\w]*)(javascript|data|vbscript)/im,s.htmlEntiti"
+    },
+    {
+      "file": "platform/node_modules/swagger-ui-dist/swagger-ui-es-bundle.js",
+      "line": 3,
+      "score": 19,
+      "snippet": "(()=>{var o,s,i={69119:(o,s)=>{\"use strict\";Object.defineProperty(s,\"__esModule\",{value:!0}),s.BLANK_URL=s.relativeFirstCharacters=s.whitespaceEscapeCharsRegex=s.urlSchemeRegex=s.ctrlCharactersRegex=s.htmlCtrlEntityRegex=s.htmlEntitiesRegex=s.invalidProtocolRegex=void 0,s.invalidProtocolRegex=/^([^\\w]*)(javascript|data|vbscript)/im,s.htmlEntitiesRegex=/&#(\\w+)(^\\w|;)?/g,s.htmlCtrlEntityRegex=/&(newline|tab);/gi,s.ctrlCharactersRegex=/[\\u0000-\\u001F\\u007F-\\u009F\\u2000-\\u200D\\uFEFF]/gim,s.urlSchemeRegex=/^.+(:|&colon;)/gim,s.whitespaceEscapeCharsRegex=/(\\\\|%5[cC])((%(6[eE]|72|74))|[nrt])/g,s.rel"
+    },
+    {
+      "file": "platform/node_modules/typeorm/browser/driver/mongodb/typings.js.map",
+      "line": 1,
+      "score": 19,
+      "snippet": "{\"version\":3,\"sources\":[\"../browser/src/driver/mongodb/typings.ts\"],\"names\":[],\"mappings\":\"AAcA,OAAO,EACH,UAAU,EACV,UAAU,EACV,QAAQ,EACR,MAAM,EACN,IAAI,EACJ,KAAK,EACL,UAAU,EAGV,MAAM,EACN,KAAK,EACL,IAAI,EACJ,MAAM,EACN,MAAM,EACN,QAAQ,EAGR,SAAS,EACT,WAAW,EACX,SAAS,GACZ,MAAM,gBAAgB,CAAA;AACvB,OAAO,KAAK,IAAI,MAAM,gBAAgB,CAAA;AAywBtC,OAAO,EAAE,MAAM,EAAE,CAAA;AAUjB,OAAO,EAAE,UAAU,EAAE,CAAA;AA0CrB,OAAO,EAAE,UAAU,EAAE,CAAA;AAErB,OAAO,EAAE,QAAQ,EAAE,CAAA;AAs2BnB,OAAO,EAAE,IAAI,EAAE,CAAA;AAyzCf,gDAAgD;AAChD,OAAO,EAAE,KAAK,EAAE,CAAA;AAQhB,OAAO,EAAE,UAAU,EAAE,CAAA;AAwDrB,OAAO,EAAE,WAAW,EAAE,CAAA;AAStB,OAAO,"
+    },
+    {
+      "file": "platform/node_modules/typeorm/driver/mongodb/typings.js.map",
+      "line": 1,
+      "score": 19,
+      "snippet": "{\"version\":3,\"sources\":[\"../../src/driver/mongodb/typings.ts\"],\"names\":[],\"mappings\":\";;;;AAcA,iDAqBuB;AAoxBd,2FAxyBL,yBAAU,OAwyBK;AA0CV,2FAj1BL,yBAAU,OAi1BK;AAEV,yFAl1BL,uBAAQ,OAk1BK;AAtDR,uFA3xBL,qBAAM,OA2xBK;AA45BN,qFAtrDL,mBAAI,OAsrDK;AA0zCJ,sFA/+FL,oBAAK,OA++FK;AAQL,2FAt/FL,yBAAU,OAs/FK;AAiEV,uFApjGL,qBAAM,OAojGK;AAu4BN,sFA17HL,oBAAK,OA07HK;AA+PL,qFAxrIL,mBAAI,OAwrIK;AAMJ,uFA7rIL,qBAAM,OA6rIK;AAON,uFAnsIL,qBAAM,OAmsIK;AAqiCN,yFAvuKL,uBAAQ,OAuuKK;AAk7BR,0FAtpML,wBAAS,OAspMK;AAnnGT,4FAliGL,0BAAW,OAkiGK;AAsrFX,0FAvtLL,wBAAS,OAutLK;AArtLlB,+DAAsC\",\"file\":\"typings.js\",\"sourcesContent\":[\"/**\\n "
+    },
+    {
+      "file": "platform/node_modules/swagger-ui-dist/swagger-ui-es-bundle-core.js",
+      "line": 2,
+      "score": 18,
+      "snippet": "/*! For license information please see swagger-ui-es-bundle-core.js.LICENSE.txt */\nimport*as e from\"base64-js\";import*as t from\"ieee754\";import*as r from\"react\";import*as n from\"redux\";import*as a from\"immutable\";import*as o from\"redux-immutable\";import*as s from\"serialize-error\";import*as l from\"lodash/merge\";import*as i from\"@braintree/sanitize-url\";import*as c from\"lodash/camelCase\";import*as u from\"lodash/upperFirst\";import*as d from\"lodash/memoize\";import*as p from\"lodash/find\";import*as m from\"lodash/some\";import*as f from\"lodash/eq\";import*as h from\"lodash/isFunction\";import*as g from\"c"
+    },
+    {
+      "file": "platform/node_modules/swagger-ui-dist/swagger-ui.js",
+      "line": 1,
+      "score": 18,
+      "snippet": "!function webpackUniversalModuleDefinition(e,t){\"object\"==typeof exports&&\"object\"==typeof module?module.exports=t():\"function\"==typeof define&&define.amd?define([],t):\"object\"==typeof exports?exports.SwaggerUICore=t():e.SwaggerUICore=t()}(this,(()=>(()=>{\"use strict\";var e={158:e=>{e.exports=require(\"buffer\")}},t={};function __webpack_require__(r){var a=t[r];if(void 0!==a)return a.exports;var n=t[r]={exports:{}};return e[r](n,n.exports,__webpack_require__),n.exports}__webpack_require__.n=e=>{var t=e&&e.__esModule?()=>e.default:()=>e;return __webpack_require__.d(t,{a:t}),t},__webpack_require__"
+    }
+  ]
+}

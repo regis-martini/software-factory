@@ -1,0 +1,11 @@
+{
+  "gate": "ambiguity",
+  "decision": "request-changes",
+  "human": "tester",
+  "at": "2026-12-28T13:00:46Z",
+  "approved_artifact_hashes": {
+    "requirements.md": "db88af053d6ba00a",
+    "analysis.md": "b5e6b55c4408b506",
+    "examples/ambiguous-ticket.md": "0c6908cd2e344989"
+  }
+}

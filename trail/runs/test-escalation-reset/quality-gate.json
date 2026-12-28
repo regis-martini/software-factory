@@ -1,0 +1,46 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "check": "float_money",
+      "status": "PASS",
+      "detail": "0 finding(s)"
+    },
+    {
+      "check": "acceptance_criteria",
+      "status": "PASS",
+      "detail": "3 criteria, missing evidence: []"
+    },
+    {
+      "check": "tests",
+      "status": "SKIP",
+      "detail": "not configured in factory/config/factory.yaml"
+    },
+    {
+      "check": "lint",
+      "status": "SKIP",
+      "detail": "not configured in factory/config/factory.yaml"
+    },
+    {
+      "check": "typecheck",
+      "status": "SKIP",
+      "detail": "not configured in factory/config/factory.yaml"
+    },
+    {
+      "check": "coverage",
+      "status": "SKIP",
+      "detail": "no coverage.json"
+    },
+    {
+      "check": "diff_size",
+      "status": "PASS",
+      "detail": "platform files=0/50 diff lines=0/2000"
+    },
+    {
+      "check": "allowlist",
+      "status": "SKIP",
+      "detail": "no allowlist.txt in run dir"
+    }
+  ],
+  "note": "SKIP = not applicable/configured; FAIL blocks the human gate."
+}

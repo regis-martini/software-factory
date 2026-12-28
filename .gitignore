@@ -3,7 +3,7 @@ __pycache__/
 *.pyc
 # Run evidence (trail/runs/<run-id>/…: logs, state, gate packets, decisions) and the
 # hash-chained ledgers (trail/audit.jsonl, trail/decisions.jsonl) are deliverables and
-# are committed so the trail is verifiable from a fresh clone. Embedded run worktrees
-# (git checkouts) and unit-test fixture runs (trail/runs/test-*/) are excluded.
+# are committed so the trail is verifiable from a fresh clone — including the
+# unit-test fixture runs (trail/runs/test-*/). Only embedded run worktrees
+# (git checkouts inside a run dir) are excluded.
 trail/runs/*/worktree/
-trail/runs/test-*/

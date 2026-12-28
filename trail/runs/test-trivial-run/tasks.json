@@ -1,0 +1,35 @@
+[
+  {
+    "id": "T-1",
+    "title": "Implement AC-1",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-1"
+    ],
+    "files": [
+      "platform/"
+    ]
+  },
+  {
+    "id": "T-2",
+    "title": "Implement AC-2",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-2"
+    ],
+    "files": [
+      "platform/"
+    ]
+  },
+  {
+    "id": "T-3",
+    "title": "Implement AC-3",
+    "depends_on": [],
+    "acceptance_criteria": [
+      "AC-3"
+    ],
+    "files": [
+      "platform/"
+    ]
+  }
+]

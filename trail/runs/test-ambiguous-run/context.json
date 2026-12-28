@@ -1,0 +1,66 @@
+{
+  "query": "# Ambiguous ticket (must stop at the human gate with a question)\n\nImplement cancellation with a refund, somehow, maybe handled appropriately???\n\n- TBD who calculates the refund.\n- The notice period is ??? and premium handling is to be decided.\n",
+  "context_version": {
+    "git_sha": "269e07600850969c8c7a37f9dd1d5539af1236d1",
+    "docs": {
+      "platform/node_modules/swagger-ui-dist/swagger-ui-es-bundle-core.js.map": "5d8ccf49fbb0",
+      "platform/node_modules/@microsoft/tsdoc/lib/parser/NodeParser.js.map": "a73d78092d2b",
+      "platform/node_modules/@microsoft/tsdoc/lib-commonjs/parser/NodeParser.js.map": "132bc6c0de28",
+      "platform/node_modules/lru-cache/dist/commonjs/index.js.map": "9cb19a79f498",
+      "platform/node_modules/lru-cache/dist/commonjs/index.min.js.map": "ae7e2647f6d1",
+      "platform/node_modules/lru-cache/dist/esm/index.js.map": "3d4411234a47",
+      "platform/node_modules/lru-cache/dist/esm/index.min.js.map": "33aa198a4b48",
+      "platform/node_modules/typeorm/browser/driver/mongodb/typings.js.map": "18aa79e6f504"
+    }
+  },
+  "snippets": [
+    {
+      "file": "platform/node_modules/swagger-ui-dist/swagger-ui-es-bundle-core.js.map",
+      "line": 1,
+      "score": 7,
+      "snippet": "{\"version\":3,\"file\":\"swagger-ui-es-bundle-core.js\",\"mappings\":\";uyGAUA,MAAMA,EAAS,EAAQ,KACjBC,EAAU,EAAQ,KAClBC,EACe,mBAAXC,QAAkD,mBAAlBA,OAAY,IAChDA,OAAY,IAAE,8BACd,KAENC,EAAQC,OAASA,OACjBD,EAAQE,WAyTR,SAASA,WAAYC,IACdA,GAAUA,IACbA,EAAS,GAEX,OAAOF,OAAOG,OAAOD,EACvB,EA7TAH,EAAQK,kBAAoB,GAE5B,MAAMC,EAAe,WAwDrB,SAASC,aAAcJ,GACrB,GAAIA,EAASG,EACX,MAAM,IAAIE,WAAW,cAAgBL,EAAS,kCAGhD,MAAMM,EAAM,IAAIC,WAAWP,GAE3B,OADAQ,OAAOC,eAAeH,EAAKR,OAAOY,WAC3BJ,CACT,CAYA,SAASR,OAAQa,EAAKC,EAAkBZ,GAEtC,GAAmB,iBAARW,EAAkB,CAC3B,GAAgC,iBAArBC,EACT,MAAM,IAAIC,UACR,sEAGJ,OAAOC,YAAYH,EACrB,CACA,OAAOI,KAAKJ,EAAKC,EAAkBZ"
+    },
+    {
+      "file": "platform/node_modules/@microsoft/tsdoc/lib/parser/NodeParser.js.map",
+      "line": 1,
+      "score": 5,
+      "snippet": "{\"version\":3,\"file\":\"NodeParser.js\",\"sourceRoot\":\"\",\"sources\":[\"../../src/parser/NodeParser.ts\"],\"names\":[],\"mappings\":\"AAAA,4FAA4F;AAC5F,2DAA2D;;;;;;;;;;;;AAK3D,OAAO,EAAc,SAAS,EAAE,MAAM,SAAS,CAAC;AAChD,OAAO,EAAE,SAAS,EAAE,MAAM,aAAa,CAAC;AACxC,OAAO,EACL,WAAW,EACX,WAAW,EACX,YAAY,EACZ,cAAc,EACd,gBAAgB,EAChB,aAAa,EACb,eAAe,EACf,YAAY,EAEZ,YAAY,EACZ,YAAY,EACZ,WAAW,EAEX,QAAQ,EACR,WAAW,EAEX,aAAa,EACb,aAAa,EACb,UAAU,EAEV,kBAAkB,EAClB,uBAAuB,EACvB,eAAe,EACf,mBAAmB,EACnB,iBAAiB,EACjB,gBAAgB,EAMjB,MAAM,UAAU,CAAC;AAClB,OAAO,EAAE,aAAa,EAAE,MAAM,iBAAiB,CAAC;AAChD,OAAO,EAAE,WAAW,EAAE,MAAM,eAAe,CAAC;AAC5C,OAA"
+    },
+    {
+      "file": "platform/node_modules/@microsoft/tsdoc/lib-commonjs/parser/NodeParser.js.map",
+      "line": 1,
+      "score": 5,
+      "snippet": "{\"version\":3,\"file\":\"NodeParser.js\",\"sourceRoot\":\"\",\"sources\":[\"../../src/parser/NodeParser.ts\"],\"names\":[],\"mappings\":\";AAAA,4FAA4F;AAC5F,2DAA2D;;;;;;;;;;;;;;AAK3D,iCAAgD;AAChD,yCAAwC;AACxC,kCAgCkB;AAClB,iDAAgD;AAChD,6CAA4C;AAC5C,+CAA8C;AAG9C,0EAAkG;AAClG,wDAAuD;AACvD,iEAAgE;AAChE,mDAAkD;AAYlD,SAAS,SAAS,CAAI,eAAmC;IACvD,OAAO,eAAe,KAAK,SAAS,IAAI,MAAM,CAAC,cAAc,CAAC,IAAI,CAAC,eAAe,EAAE,gBAAgB,CAAC,CAAC;AACxG,CAAC;AAED;;GAEG;AACH;IAKE,oBAAmB,aAA4B;QAC7C,IAAI,CAAC,cAAc,GAAG,aAAa,CAAC;QACpC,IAAI,CAAC,cAAc,GAAG,aAAa,CAAC,aAAa,CAAC;QAElD,IAAI,CAAC,eAAe,GAAG,aAAa,CAAC,UAAU,CAAC,cAAc,CAAC;IACjE,CAAC;I"
+    },
+    {
+      "file": "platform/node_modules/lru-cache/dist/commonjs/index.js.map",
+      "line": 1,
+      "score": 5,
+      "snippet": "{\"version\":3,\"file\":\"index.js\",\"sourceRoot\":\"\",\"sources\":[\"../../src/index.ts\"],\"names\":[],\"mappings\":\";AAAA;;GAEG;;;AAIH,MAAM,IAAI,GACR,OAAO,WAAW,KAAK,QAAQ;IAC/B,WAAW;IACX,OAAO,WAAW,CAAC,GAAG,KAAK,UAAU;IACnC,CAAC,CAAC,WAAW;IACb,CAAC,CAAC,IAAI,CAAA;AAEV,MAAM,MAAM,GAAG,IAAI,GAAG,EAAU,CAAA;AAKhC,qBAAqB;AACrB,MAAM,OAAO,GAAG,CACd,OAAO,OAAO,KAAK,QAAQ,IAAI,CAAC,CAAC,OAAO,CAAC,CAAC,CAAC,OAAO,CAAC,CAAC,CAAC,EAAE,CAChC,CAAA;AACzB,qBAAqB;AAErB,MAAM,WAAW,GAAG,CAClB,GAAW,EACX,IAAY,EACZ,IAAY,EACZ,EAAQ,EACR,EAAE;IACF,OAAO,OAAO,CAAC,WAAW,KAAK,UAAU;QACvC,CAAC,CAAC,OAAO,CAAC,WAAW,CAAC,GAAG,EAAE,IAAI,EAAE,IAAI,"
+    },
+    {
+      "file": "platform/node_modules/lru-cache/dist/commonjs/index.min.js.map",
+      "line": 4,
+      "score": 5,
+      "snippet": "  \"sources\": [\"../../src/index.ts\"],\n  \"sourcesContent\": [\"/**\\n * @module LRUCache\\n */\\n\\n// module-private names and types\\ntype Perf = { now: () => number }\\nconst perf: Perf =\\n  typeof performance === 'object' &&\\n  performance &&\\n  typeof performance.now === 'function'\\n    ? performance\\n    : Date\\n\\nconst warned = new Set<string>()\\n\\n// either a function or a class\\ntype ForC = ((...a: any[]) => any) | { new (...a: any[]): any }\\n\\n/* c8 ignore start */\\nconst PROCESS = (\\n  typeof process === 'object' && !!process ? process : {}\\n) as { [k: string]: any }\\n/* c8 ignore start */\\n\\"
+    },
+    {
+      "file": "platform/node_modules/lru-cache/dist/esm/index.js.map",
+      "line": 1,
+      "score": 5,
+      "snippet": "{\"version\":3,\"file\":\"index.js\",\"sourceRoot\":\"\",\"sources\":[\"../../src/index.ts\"],\"names\":[],\"mappings\":\"AAAA;;GAEG;AAIH,MAAM,IAAI,GACR,OAAO,WAAW,KAAK,QAAQ;IAC/B,WAAW;IACX,OAAO,WAAW,CAAC,GAAG,KAAK,UAAU;IACnC,CAAC,CAAC,WAAW;IACb,CAAC,CAAC,IAAI,CAAA;AAEV,MAAM,MAAM,GAAG,IAAI,GAAG,EAAU,CAAA;AAKhC,qBAAqB;AACrB,MAAM,OAAO,GAAG,CACd,OAAO,OAAO,KAAK,QAAQ,IAAI,CAAC,CAAC,OAAO,CAAC,CAAC,CAAC,OAAO,CAAC,CAAC,CAAC,EAAE,CAChC,CAAA;AACzB,qBAAqB;AAErB,MAAM,WAAW,GAAG,CAClB,GAAW,EACX,IAAY,EACZ,IAAY,EACZ,EAAQ,EACR,EAAE;IACF,OAAO,OAAO,CAAC,WAAW,KAAK,UAAU;QACvC,CAAC,CAAC,OAAO,CAAC,WAAW,CAAC,GAAG,EAAE,IAAI,EAAE,IAAI,EAA"
+    },
+    {
+      "file": "platform/node_modules/lru-cache/dist/esm/index.min.js.map",
+      "line": 4,
+      "score": 5,
+      "snippet": "  \"sources\": [\"../../src/index.ts\"],\n  \"sourcesContent\": [\"/**\\n * @module LRUCache\\n */\\n\\n// module-private names and types\\ntype Perf = { now: () => number }\\nconst perf: Perf =\\n  typeof performance === 'object' &&\\n  performance &&\\n  typeof performance.now === 'function'\\n    ? performance\\n    : Date\\n\\nconst warned = new Set<string>()\\n\\n// either a function or a class\\ntype ForC = ((...a: any[]) => any) | { new (...a: any[]): any }\\n\\n/* c8 ignore start */\\nconst PROCESS = (\\n  typeof process === 'object' && !!process ? process : {}\\n) as { [k: string]: any }\\n/* c8 ignore start */\\n\\"
+    },
+    {
+      "file": "platform/node_modules/typeorm/browser/driver/mongodb/typings.js.map",
+      "line": 1,
+      "score": 5,
+      "snippet": "{\"version\":3,\"sources\":[\"../browser/src/driver/mongodb/typings.ts\"],\"names\":[],\"mappings\":\"AAcA,OAAO,EACH,UAAU,EACV,UAAU,EACV,QAAQ,EACR,MAAM,EACN,IAAI,EACJ,KAAK,EACL,UAAU,EAGV,MAAM,EACN,KAAK,EACL,IAAI,EACJ,MAAM,EACN,MAAM,EACN,QAAQ,EAGR,SAAS,EACT,WAAW,EACX,SAAS,GACZ,MAAM,gBAAgB,CAAA;AACvB,OAAO,KAAK,IAAI,MAAM,gBAAgB,CAAA;AAywBtC,OAAO,EAAE,MAAM,EAAE,CAAA;AAUjB,OAAO,EAAE,UAAU,EAAE,CAAA;AA0CrB,OAAO,EAAE,UAAU,EAAE,CAAA;AAErB,OAAO,EAAE,QAAQ,EAAE,CAAA;AAs2BnB,OAAO,EAAE,IAAI,EAAE,CAAA;AAyzCf,gDAAgD;AAChD,OAAO,EAAE,KAAK,EAAE,CAAA;AAQhB,OAAO,EAAE,UAAU,EAAE,CAAA;AAwDrB,OAAO,EAAE,WAAW,EAAE,CAAA;AAStB,OAAO,"
+    }
+  ]
+}

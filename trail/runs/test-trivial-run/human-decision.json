@@ -1,0 +1,12 @@
+{
+  "gate": "pre_merge",
+  "decision": "approve",
+  "human": "tester",
+  "at": "2026-12-28T13:01:22Z",
+  "approved_artifact_hashes": {
+    "requirements.md": "3ba62fb812173b03",
+    "design.md": "ab8a640d0209e406",
+    "analysis.md": "fbf9f974ece05b9f",
+    "examples/trivial-spec.md": "700b447cdb606eb8"
+  }
+}

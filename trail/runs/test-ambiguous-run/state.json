@@ -1,0 +1,76 @@
+{
+  "run_id": "test-ambiguous-run",
+  "mode": "dry-run",
+  "status": "awaiting_human",
+  "stage_index": 1,
+  "retries": 0,
+  "cost_usd": 0.0,
+  "tokens": 0,
+  "started_at": "2026-12-28T13:00:46Z",
+  "risk": "normal",
+  "history": [
+    {
+      "stage": "intake",
+      "agent": "traceability-recorder",
+      "action": "run created; context snapshot taken",
+      "gate_outcome": "",
+      "at": "2026-12-28T13:01:03Z"
+    },
+    {
+      "stage": "intake",
+      "agent": "spec-analyst",
+      "action": "extracted requirements",
+      "gate_outcome": "blocked",
+      "at": "2026-12-28T13:01:03Z"
+    },
+    {
+      "stage": "analysis",
+      "agent": "spec-analyst",
+      "action": "wrote analysis",
+      "gate_outcome": "blocked",
+      "at": "2026-12-28T13:01:03Z"
+    },
+    {
+      "stage": "ambiguity",
+      "agent": "human",
+      "action": "paused at human gate",
+      "gate_outcome": "awaiting_human",
+      "at": "2026-12-28T13:01:03Z"
+    }
+  ],
+  "spec_relative": "examples/ambiguous-ticket.md",
+  "context_version": {
+    "git_sha": "269e07600850969c8c7a37f9dd1d5539af1236d1",
+    "retrieved": [
+      "platform/node_modules/@microsoft/tsdoc/lib-commonjs/parser/NodeParser.js.map",
+      "platform/node_modules/@microsoft/tsdoc/lib/parser/NodeParser.js.map",
+      "platform/node_modules/lru-cache/dist/commonjs/index.js.map",
+      "platform/node_modules/lru-cache/dist/commonjs/index.min.js.map",
+      "platform/node_modules/lru-cache/dist/esm/index.js.map",
+      "platform/node_modules/lru-cache/dist/esm/index.min.js.map",
+      "platform/node_modules/swagger-ui-dist/swagger-ui-es-bundle-core.js.map",
+      "platform/node_modules/typeorm/browser/driver/mongodb/typings.js.map"
+    ],
+    "retrieved_hashes": {
+      "platform/node_modules/swagger-ui-dist/swagger-ui-es-bundle-core.js.map": "5d8ccf49fbb0",
+      "platform/node_modules/@microsoft/tsdoc/lib/parser/NodeParser.js.map": "a73d78092d2b",
+      "platform/node_modules/@microsoft/tsdoc/lib-commonjs/parser/NodeParser.js.map": "132bc6c0de28",
+      "platform/node_modules/lru-cache/dist/commonjs/index.js.map": "9cb19a79f498",
+      "platform/node_modules/lru-cache/dist/commonjs/index.min.js.map": "ae7e2647f6d1",
+      "platform/node_modules/lru-cache/dist/esm/index.js.map": "3d4411234a47",
+      "platform/node_modules/lru-cache/dist/esm/index.min.js.map": "33aa198a4b48",
+      "platform/node_modules/typeorm/browser/driver/mongodb/typings.js.map": "18aa79e6f504"
+    }
+  },
+  "parent_session": "ses_d4e1d1635ffeul4vC01Ge9cUoC",
+  "acceptance_criteria": [
+    "AC-1",
+    "AC-2"
+  ],
+  "ambiguities": [
+    "Implement cancellation with a refund, somehow, maybe handled appropriately???",
+    "- TBD who calculates the refund.",
+    "- The notice period is ??? and premium handling is to be decided."
+  ],
+  "gate": "ambiguity"
+}
