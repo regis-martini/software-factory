@@ -31,8 +31,8 @@ failure. Findings become factory/process fixes assigned that week, before they b
 customer incidents. If the gate system is healthy, my gate is quiet; if it degrades, I
 am the first human who sees it.
 
-**Security risk — our clearest current gap.** Today no agent reviews for security or
-proposes security fixes: our gates check money rules and allowlists, and the reviewer
+**Risks — our clearest current gap.** Today no agent reviews for security,infrastructure
+or monitoring proposes fixes: our gates check money rules and allowlists, and the reviewer
 checks domain conventions. A secrets leak, a missing authorization check on a new
 endpoint, or a vulnerable dependency would sail to the pre-merge gate unnoticed. The
 **first opportunity to catch this is at verification, before release**: I will add a
