@@ -94,10 +94,9 @@ themselves were smoke-tested manually over HTTP; see Boot status above.)
 
 ## Known limitations (honest list)
 
-- **Single implementation**: only the root TypeScript/NestJS graph (see Layout) is
-  maintained; earlier Go fragments and duplicate TS iterations were removed. Accounts
-  use an in-memory dev store, and `PoliciesService.createPolicyFromQuote` defaults
-  `accountId` to `synthetic-account` when the quote carries none.
+- Accounts use an in-memory dev store, and
+  `PoliciesService.createPolicyFromQuote` defaults `accountId` to `synthetic-account`
+  when the quote carries none.
 - **`tsconfig.json` includes only the entry point** (`main.ts` + its import graph), so
   `npm run build` type-checks the working graph only.
 - **Tests have not been executed in CI** (factory gate had test/lint/typecheck `SKIP`ped).
