@@ -23,6 +23,7 @@ The tree contains successive factory iterations, so expect duplicates:
 | Path | What it is |
 |---|---|
 | `main.ts`, `app.module.ts` (root) | NestJS entry point (listens on port 3000) |
+| `controllers/` | HTTP controllers wired in `PoliciesModule` (quotes, policies/+cancel, accounts, payments, refunds) |
 | `src/` | Earlier NestJS scaffold iteration (services, models, `src/main.ts`) |
 | `cancellation*`, `premium-calculator.ts`, `policies.service.ts`, `refunds.*`, `payment-provider.*` (root) | IP-101 cancellation/refund implementation |
 | `*.go` (`product_config.go`, `payment_provider.go`, `quote/`, `src/*_service.go`) | Go iteration fragments from Part 2 (not a runnable Go service today — see Limitations) |
@@ -89,9 +90,10 @@ npx vitest run        # config lives in jest.config.ts (a Vitest config)
 
 Suites: `test/*.test.ts` (Part 2: premium calculation, installment scheduling, audit
 trail, payment provider, OpenAPI contract) and `test/AC-1.js`…`AC-9.js` (IP-101
-cancellation scenarios). **Caveat:** these tests were written by the factory's
+cancellation scenarios). **Caveat:** these suites were written by the factory's
 test-engineer stage but were never executed by the factory's quality gate (no test
-command was configured) — expect to fix failures on first run.
+command was configured) — expect to fix failures on first run. (The endpoints
+themselves were smoke-tested manually over HTTP; see Boot status above.)
 
 ## Known limitations (honest list)
 
@@ -103,6 +105,10 @@ command was configured) — expect to fix failures on first run.
   `main.go` that doesn't exist; the Go files are fragments from an earlier iteration.
 - **Duplicate implementations** (root vs `src/`, TypeScript vs Go) from successive runs;
   the root NestJS app is the intended entry point.
-- **`tsconfig.json` includes `platform/**/*`**, which is correct only from the repo root.
-- **Tests have not been executed in CI** (factory gate had test/lint/typecheck `SKIP`ped).
+- **`tsconfig.json` includes only the entry point** (`main.ts` + its import graph), so
+  `npm run build` passes despite broken dead iterations elsewhere in the tree — those
+  files are not type-checked by the build.
+- **Tests have not been executed in CI** (factory gate had test/lint/typecheck `SKIP`ped);
+  `start.sh` runs its two npm scripts sequentially, so the payment-provider line only
+  executes after the API server exits.
 - Synthetic data only; the payment provider is a mock (no real money, no card data).
