@@ -22,6 +22,15 @@ agent logs, human decisions, hash-chained audit already exist per run. I add: me
 commits carry `Run: <run-id>` (one hop from production change to gate packet), and gate
 latency is audited — an approval minutes after packet creation is itself a finding.
 
+**The manager is a quality gate on the team's work — of the gates themselves.** Not
+another per-change approver (that recreates the bottleneck), but a weekly auditor: I
+review the six metrics below, sample 2–3 gate packets end-to-end, and hunt gaps *early* —
+`SKIP`ped checks creeping back, low-confidence overrides, approval-latency spikes,
+rewrite reasons not converting into factory fixes, verification loops repeating the same
+failure. Findings become factory/process fixes assigned that week, before they become
+customer incidents. If the gate system is healthy, my gate is quiet; if it degrades, I
+am the first human who sees it.
+
 ## The three people
 
 **1. The sceptic** (senior, fewest defects, half the output). *First two weeks:* keep
@@ -101,8 +110,7 @@ gates, trail integrity) and mentors across levels.
 
 **Hire for:** debugging fundamentals over framework fluency; domain curiosity ("derive
 the rounding rule, don't just apply it"); evidence-based scepticism — "show me in the
-trail"; and writing, since specification and gate rationale are now core engineering.
-**The role shifts** from producing code to producing verified outcomes: framing,
-verification, incident judgment, and teaching the factory become the scarce skills.
-Hand-coding remains essential — for debugging, for the rules that keep the factory
-honest, and for knowing what good looks like when the agent hands it to you.
+trail"; and writing, now a core engineering act. **The role shifts** from producing code
+to producing verified outcomes — framing, verification, incident judgment, teaching the
+factory. Hand-coding stays essential: for debugging, for the rules that keep the factory
+honest, and for knowing good when the agent hands it to you.
