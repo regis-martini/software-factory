@@ -48,3 +48,6 @@ node_modules/
 *.csv
 *.json
 *.yml
+
+!README.md
+!package.json
