@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Policy } from './policies.schema';
@@ -15,6 +15,14 @@ export class PoliciesService {
     private readonly quotesService: QuotesService,
   ) {}
 
+  async getPolicyById(policyId: string): Promise<Policy> {
+    const policy = await this.policyModel.findById(policyId).exec();
+    if (!policy) {
+      throw new NotFoundException(`Policy not found: ${policyId}`);
+    }
+    return policy;
+  }
+
   async createPolicyFromQuote(quoteId: string): Promise<Policy> {
     const quote = await this.quotesService.getQuoteById(quoteId);
     const productConfig = await this.productsService.getProductConfig(quote.product);
@@ -23,13 +31,17 @@ export class PoliciesService {
     const annualPremium = quote.annualPremium;
     const installments = this.calculateInstallments(annualPremium, productConfig);
 
-    // Create policy with 12-month term
+    // Create policy with 12-month term (map quote fields onto the Policy schema)
     const policy = new this.policyModel({
-      ...quote,
+      accountId: (quote as any).accountId ?? 'synthetic-account',
+      productId: quote.product,
+      product: quote.product,
+      sumInsuredCents: quote.sumInsured,
+      annualPremiumCents: quote.annualPremium,
       installments,
       status: 'ACTIVE',
-      startDate: new Date(),
-      endDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+      startDate: quote.termStart ?? new Date(),
+      endDate: quote.termEnd ?? new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
     });
 
     await policy.save();

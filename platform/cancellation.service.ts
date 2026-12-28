@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Policy, PolicyDocument } from './schemas/policy.schema';
@@ -6,80 +6,131 @@ import { ProductsService } from './products.service';
 import { AuditService } from './audit.service';
 import { PaymentProviderService } from './payment-provider.service';
 
+export interface CancellationResult {
+  policyId: string;
+  status: string;
+  effectiveDate: Date;
+  adjusted: boolean;
+  earnedPremiumCents: number;
+  cancellationFeeCents: number;
+  refundCents: number;
+  finalInstallmentCents?: number;
+}
+
+/** Whole days between two dates (date-only, UTC). */
+function diffDays(from: Date, to: Date): number {
+  const d = (x: Date) => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate());
+  return Math.round((d(to) - d(from)) / 86400000);
+}
+
+/** Half-up integer division: floor((2*numerator + denominator) / (2*denominator)). */
+function halfUpDiv(numerator: number, denominator: number): number {
+  return Math.floor((2 * numerator + denominator) / (2 * denominator));
+}
+
 @Injectable()
 export class CancellationService {
   constructor(
-    @InjectModel(Policy.name) private policyModel: Model<PolicyDocument>,
-    private productsService: ProductsService,
-    private auditService: AuditService,
-    private paymentProviderService: PaymentProviderService,
+    @InjectModel(Policy.name) private readonly policyModel: Model<PolicyDocument>,
+    private readonly productsService: ProductsService,
+    private readonly auditService: AuditService,
+    private readonly paymentProviderService: PaymentProviderService,
   ) {}
 
-  async cancelPolicy(policyId: string, reason: string): Promise<void> {
+  /**
+   * IP-101 mid-term cancellation.
+   * - Requested date in the past or after the policy end date is rejected.
+   * - Effective date = max(requested, today + noticePeriodDays); `adjusted`
+   *   reports when the notice period moved it.
+   * - Earned premium = annualPremium × days(start→effective) / days in policy
+   *   year (actual term days, 365/366), integer half-up at the end.
+   * - Refund = totalPaid − earned − cancellationFee. Negative ⇒ nothing
+   *   refunded; abs(refund) (fee included) becomes a final installment due on
+   *   the effective date.
+   * - Status: PENDING_CANCELLATION until the effective date, then CANCELLED.
+   * - Installments due on/after the effective date are not collected, so
+   *   totalPaid sums only installments due before the effective date.
+   */
+  async cancelPolicy(
+    policyId: string,
+    reason: string,
+    requestedDate?: Date,
+  ): Promise<CancellationResult> {
     const policy = await this.policyModel.findById(policyId);
     if (!policy) {
-      throw new Error('Policy not found');
+      throw new NotFoundException(`Policy not found: ${policyId}`);
     }
-
-    // Validate cancellation (AC-1)
     if (policy.status !== 'ACTIVE') {
-      throw new Error('Policy must be active for cancellation');
+      throw new BadRequestException(`Policy is not ACTIVE (status: ${policy.status})`);
     }
 
-    // Calculate effective date (AC-2)
-    const noticePeriod = await this.productsService.getNoticePeriod(policy.productId);
-    const effectiveDate = new Date(policy.endDate);
-    effectiveDate.setDate(effectiveDate.getDate() + noticePeriod);
+    const today = new Date();
+    const requested = requestedDate ?? today;
+    if (diffDays(today, requested) < 0) {
+      throw new BadRequestException('Cancellation date cannot be in the past');
+    }
+    if (diffDays(policy.endDate, requested) > 0) {
+      throw new BadRequestException('Cancellation date cannot be after the policy end date');
+    }
 
-    // Update status to PENDING_CANCELLATION (AC-6)
-    policy.status = 'PENDING_CANCELLATION';
+    const productCode = policy.productId ?? policy.product ?? '';
+    const noticeDays = await this.productsService.getNoticePeriod(productCode);
+    const earliest = new Date(today);
+    earliest.setDate(earliest.getDate() + noticeDays);
+    const adjusted = diffDays(requested, earliest) > 0;
+    const effectiveDate = adjusted ? earliest : requested;
+
+    const flatInstallments: number[] = ((policy.installments ?? []) as any[]).flat();
+    const annualPremiumCents =
+      policy.annualPremiumCents ??
+      flatInstallments.reduce((sum: number, n: number) => sum + n, 0);
+    const daysCovered = diffDays(policy.startDate, effectiveDate);
+    const daysInPolicyYear = diffDays(policy.startDate, policy.endDate);
+    const earnedPremiumCents = halfUpDiv(annualPremiumCents * daysCovered, daysInPolicyYear);
+
+    let totalPaidCents = 0;
+    flatInstallments.forEach((amount, i) => {
+      const due = new Date(policy.startDate);
+      due.setMonth(due.getMonth() + i);
+      if (diffDays(due, effectiveDate) > 0) {
+        totalPaidCents += amount;
+      }
+    });
+
+    const cancellationFeeCents = await this.productsService.getCancellationFee(productCode);
+    const refundRaw = totalPaidCents - earnedPremiumCents - cancellationFeeCents;
+    const refundCents = Math.max(0, refundRaw);
+    const finalInstallmentCents = refundRaw < 0 ? -refundRaw : undefined;
+
     policy.effectiveDate = effectiveDate;
+    policy.cancellationFee = cancellationFeeCents;
+    policy.finalInstallment = finalInstallmentCents;
+    policy.status = diffDays(today, effectiveDate) > 0 ? 'PENDING_CANCELLATION' : 'CANCELLED';
     await policy.save();
 
-    // Log audit (AC-7)
     await this.auditService.log(
       'CANCEL_POLICY',
-      { policyId },
+      { policyId, reason, effectiveDate, adjusted, earnedPremiumCents, refundCents, finalInstallmentCents },
       `Cancellation requested: ${reason}`,
     );
 
-    // Calculate refund (AC-4)
-    const refundAmount = await this.calculateRefund(policy);
-    
-    // Process refund through payment provider (AC-9)
-    await this.paymentProviderService.processRefund(
-      refundAmount,
-      policy.accountId,
-      policyId,
-    );
-
-    // Final status update to CANCELLED on effective date
-    await this.policyModel.findByIdAndUpdate(policyId, {
-      status: 'CANCELLED',
-      endDate: effectiveDate,
-    });
-  }
-
-  private async calculateRefund(policy: Policy): Promise<number> {
-    // Calculate days in policy year (AC-4)
-    const startDate = policy.startDate;
-    const endDate = policy.endDate;
-    const daysInTerm = Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
-    
-    // Calculate earned premium
-    const annualPremium = policy.installments.reduce((sum, installment) => sum + installment, 0);
-    const dailyPremium = annualPremium / daysInTerm;
-    const earnedPremium = dailyPremium * (endDate.getTime() - startDate.getTime());
-    
-    // Calculate refund
-    const totalPaid = policy.installments.reduce((sum, installment) => sum + installment, 0);
-    const refundAmount = Math.max(0, totalPaid - earnedPremium - policy.cancellationFee);
-    
-    // Handle negative refund (AC-5)
-    if (refundAmount < 0) {
-      return Math.abs(refundAmount);
+    if (refundCents > 0) {
+      await this.paymentProviderService.processRefund(
+        refundCents,
+        policy.accountId,
+        policyId,
+      );
     }
-    
-    return refundAmount;
+
+    return {
+      policyId,
+      status: policy.status,
+      effectiveDate,
+      adjusted,
+      earnedPremiumCents,
+      cancellationFeeCents,
+      refundCents,
+      finalInstallmentCents,
+    };
   }
 }

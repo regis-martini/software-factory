@@ -1,40 +1,20 @@
-import { Controller, Post, Body, Param, UseGuards } from '@nestjs/common';
-import { RefundCalculator } from '../services/refund-calculator';
-import { PoliciesService } from '../services/policies.service';
-import { JwtAuthGuard } from '../guards/jwt-auth.guard';
-import { Policy } from '../models/policy.model';
+import { Controller, Get, Param } from '@nestjs/common';
+import { PoliciesService } from '../policies.service';
 
 @Controller('refunds')
 export class RefundsController {
-  constructor(
-    private policiesService: PoliciesService,
-    private refundCalculator: RefundCalculator,
-  ) {}
+  constructor(private readonly policiesService: PoliciesService) {}
 
-  @Post(':policyId')
-  @UseGuards(JwtAuthGuard)
-  async processRefund(@Param('policyId') policyId: string): Promise<void> {
-    const policy = await this.policiesService.findById(policyId);
-    if (!policy || policy.status !== 'CANCELLED') {
-      throw new Error('Invalid refund request');
-    }
-
-    // Calculate final installment (AC-5)
-    const finalInstallment = this.refundCalculator.calculateFinalInstallment(
-      policy.annualPremiumCents,
-      policy.installments.length - 1 // Waived installments
-    );
-
-    // Send refund to payment provider (AC-9)
-    // In production, this would interface with a payment gateway
-    console.log(`Processing refund of ${finalInstallment} cents for policy ${policyId}`);
-
-    // Update policy status
-    policy.status = 'REFUNDED';
-    await policy.save();
-  }
-
-  async findById(id: string): Promise<Policy> {
-    return await Policy.findById(id).exec();
+  /** IP-101: GET /refunds/{policyId} — cancellation/refund outcome for a policy. */
+  @Get(':policyId')
+  async getRefundDetails(@Param('policyId') policyId: string) {
+    const policy: any = await this.policiesService.getPolicyById(policyId);
+    return {
+      policyId,
+      status: policy.status,
+      effectiveDate: policy.effectiveDate ?? null,
+      cancellationFeeCents: policy.cancellationFee ?? null,
+      finalInstallmentCents: policy.finalInstallment ?? null,
+    };
   }
 }

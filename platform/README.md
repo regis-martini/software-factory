@@ -54,9 +54,11 @@ Vitest for tests). **Boot status (verified 2026-12-28):** `npm install` ✅,
 listening on :3000). Database: set `MONGODB_URI` for a real MongoDB, or omit it for
 local dev — an in-memory MongoDB (`mongodb-memory-server`, devDependency) is used as
 fallback (first boot downloads the mongod binary; data is ephemeral).
-**Remaining gap:** `PoliciesModule` registers providers but no controllers, so API
-routes currently return 404 — wiring controllers (accounts/quotes/policies/payments/
-cancel-refund) is the next repair step (see Limitations).
+HTTP controllers are wired in `PoliciesModule` (`controllers/`): quotes, policies
+(+ IP-101 cancel), accounts (in-memory dev store), payments (mock), refunds.
+Smoke-tested end-to-end: account → quote → policy → future cancel
+(`PENDING_CANCELLATION`, correct earned premium/final installment), notice-period
+adjustment (`adjusted: true`), past-date rejection (400).
 
 Once running:
 
@@ -93,8 +95,10 @@ command was configured) — expect to fix failures on first run.
 
 ## Known limitations (honest list)
 
-- **No `go.mod` committed** (Go fragments only). The NestJS app builds and boots (see
-  above), but no HTTP controllers are wired in `PoliciesModule` yet, so endpoints 404.
+- **No `go.mod` committed** (Go fragments only). The NestJS app builds, boots, and the
+  wired controllers respond (see above); accounts use an in-memory dev store, and
+  `PoliciesService.createPolicyFromQuote` defaults `accountId` to `synthetic-account`
+  when the quote carries none.
 - **`Makefile` Go targets are aspirational**: `go build`/`go run main.go` refer to a
   `main.go` that doesn't exist; the Go files are fragments from an earlier iteration.
 - **Duplicate implementations** (root vs `src/`, TypeScript vs Go) from successive runs;

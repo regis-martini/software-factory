@@ -54,4 +54,12 @@ export class ProductsService {
   async listProducts(): Promise<ProductConfig[]> {
     return this.products;
   }
+
+  async getNoticePeriod(code: string): Promise<number> {
+    return (await this.getProductConfig(code)).noticePeriodDays;
+  }
+
+  async getCancellationFee(code: string): Promise<number> {
+    return (await this.getProductConfig(code)).cancellationFee;
+  }
 }
