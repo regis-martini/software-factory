@@ -31,6 +31,18 @@ failure. Findings become factory/process fixes assigned that week, before they b
 customer incidents. If the gate system is healthy, my gate is quiet; if it degrades, I
 am the first human who sees it.
 
+**Security risk — our clearest current gap.** Today no agent reviews for security or
+proposes security fixes: our gates check money rules and allowlists, and the reviewer
+checks domain conventions. A secrets leak, a missing authorization check on a new
+endpoint, or a vulnerable dependency would sail to the pre-merge gate unnoticed. The
+**first opportunity to catch this is at verification, before release**: I will add a
+read-only security-reviewer agent to that stage — secrets/credentials scan, authn/authz
+on every new endpoint, injection and unsafe-deserialization patterns, dependency CVEs,
+PII in logs. High findings block merge; medium findings may merge only with the change
+owner's written acceptance in the trail. The security agent proposes fixes as a
+follow-up task (it never edits code); until it exists, I sample for these issues in my
+weekly gate audit and treat their absence as an open risk, not a clean bill of health.
+
 ## The three people
 
 **1. The sceptic** (senior, fewest defects, half the output). *First two weeks:* keep
@@ -70,27 +82,25 @@ unaided.
 
 **Product manager: no, not double.** A demo shows generation speed; delivery speed is
 set by gates, verification loops, and recovery. From our runs: a 9-AC ticket (IP-101)
-took *two* runs — the first "completed" vacuously with zero implementation (a skip-logic
-bug passed every task as already-done); the second needed 3 verification loops (a
-`parseFloat` money bug the gate caught, allowlist violations), 2 kernel OOM kills, one
-99-minute runaway generation killed by hand, and ~6 human interventions. Doubling the
-roadmap doubles arrivals at exactly those human bottlenecks. My commitment instead:
-hold throughput, spend the quarter making tests execute in the gate and reviews
-diff-aware, then re-commit with cycle-time data.
+took *two* runs — the first "completed" vacuously with zero implementation; the second
+needed 3 verification loops (a `parseFloat` money bug the gate caught), 2 OOM kills, one
+99-minute runaway generation killed by hand, ~6 human interventions. Doubling the
+roadmap doubles arrivals at those bottlenecks. My commitment: hold throughput, spend
+the quarter making tests execute in the gate and reviews diff-aware, then re-commit
+with cycle-time data.
 
-**Management, second product, same six? Not yet.** A second product means a second
-rule-set to encode as gates, a second on-call surface, and more arrivals at the same
-gates — with our strongest engineer currently a single point of failure precisely
-because they work *around* the system. Preconditions for yes: gate evidence non-vacuous
-(tests execute, review diffs vs base); sceptic's knowledge encoded in gates *with a
-deputy*; escape-defect rate near zero for a quarter. Then a second product in the same
-insurance domain is a sound stretch. A different domain is a hire.
+**Management, second product, same six? Not yet.** It means a second rule-set encoded
+as gates, a second on-call surface, more arrivals at the same gates — with our strongest
+engineer a single point of failure precisely because they work *around* the system.
+Preconditions: non-vacuous gate evidence; sceptic's knowledge in gates *with a deputy*;
+escape rate near zero for a quarter. Then same-domain is a sound stretch; a different
+domain is a hire.
 
 ## Measurement
 
 **(1) Escape rate** — customer-visible defects per merged run (lagging, decisive).
 **(2) Gate integrity** — % approvals with relevant checks not `SKIP`; low-confidence
-overrides; approval-latency distribution. **(3) First-pass yield** — % runs reaching
+overrides; approval latency; security findings by severity, and escapes. **(3) First-pass yield** — % runs reaching
 merge without escalation; retries per run. **(4) Lead time split** — ticket→merge,
 agent time vs waiting-on-human time. **(5) Factory-defect closure** — rewrite reasons
 logged per run; % converted to gate/agent fixes within a month. **(6) Explainability** —
@@ -102,11 +112,10 @@ We succeed when a defect *doesn't* ship; authorship share optimises for the oppo
 
 ## Growth
 
-**Junior→mid:** owns a change end-to-end — specifies well, reads diffs critically,
-explains and debugs them, approves others' gates with evidence. **Mid→senior:** owns a
-*class* of correctness — encodes domain rules as gates/tests, handles low-confidence
-escalations, improves the factory. **Senior→factory owner:** owns the system (models,
-gates, trail integrity) and mentors across levels.
+**Junior→mid:** owns a change end-to-end — specifies, reads diffs critically, explains
+and debugs them, approves gates with evidence. **Mid→senior:** owns a *class* of
+correctness — encodes domain rules as gates/tests, handles low-confidence escalations.
+**Senior→factory owner:** owns the system (models, gates, trail) and mentors.
 
 **Hire for:** debugging fundamentals over framework fluency; domain curiosity ("derive
 the rounding rule, don't just apply it"); evidence-based scepticism — "show me in the
