@@ -13,6 +13,14 @@ export class QuotesService {
     private readonly auditService: AuditService,
   ) {}
 
+  async getQuoteById(quoteId: string): Promise<Quote> {
+    const quote = await this.quoteModel.findById(quoteId).exec();
+    if (!quote) {
+      throw new Error(`Quote not found: ${quoteId}`);
+    }
+    return quote;
+  }
+
   async generateQuote(sumInsured: number, product: string): Promise<Quote> {
     const productConfig = await this.productsService.getProductConfig(product);
     const ratePerThousand = productConfig.ratePerThousand;

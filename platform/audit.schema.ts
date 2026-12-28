@@ -6,7 +6,7 @@ export class AuditLog extends Document {
   @Prop({ required: true })
   action: string;
 
-  @Prop({ required: true })
+  @Prop({ type: Object, required: true })
   payload: any;
 
   @Prop({ required: true })

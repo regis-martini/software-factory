@@ -11,18 +11,28 @@ export class AuditService {
     private readonly hashingService: HashingService,
   ) {}
 
+  /** Alias used by PoliciesService/QuotesService call sites. */
+  async log(
+    action: string,
+    payload: any,
+    description: string,
+    userId?: string
+  ): Promise<AuditLog> {
+    return this.logEvent(action, payload, description, userId);
+  }
+
   async logEvent(
     action: string,
     payload: any,
     description: string,
     userId?: string
   ): Promise<AuditLog> {
-    const auditLog: AuditLog = {
+    const auditLog: Partial<AuditLog> = {
       action,
       payload,
       description,
       timestamp: new Date(),
-      userId,
+      userId: userId ?? 'system',
       previousHash: await this.getLastHash(),
     };
 

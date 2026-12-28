@@ -49,13 +49,14 @@ npm run start      # or: ./start.sh
 ```
 
 `package.json`/`package-lock.json` are committed (NestJS 10 + Mongoose/TypeORM deps,
-Vitest for tests). **Boot status (honest):** `npm install` works, but the generated
-service graph is internally inconsistent across factory iterations — `npm run build`
-currently fails (missing `./products.service`, `./policies.schema`, `./quotes.schema`;
-method mismatches in `policies.service.ts`/`quotes.service.ts`), and `npm run start`
-(transpile-only) fails at runtime with `Cannot find module './products.service'`.
-Making the server actually boot needs a repair factory run against these files —
-see Limitations — not a dependency fix.
+Vitest for tests). **Boot status (verified 2026-12-28):** `npm install` ✅,
+`npm run build` ✅, and the server boots (`Nest application successfully started`,
+listening on :3000). Database: set `MONGODB_URI` for a real MongoDB, or omit it for
+local dev — an in-memory MongoDB (`mongodb-memory-server`, devDependency) is used as
+fallback (first boot downloads the mongod binary; data is ephemeral).
+**Remaining gap:** `PoliciesModule` registers providers but no controllers, so API
+routes currently return 404 — wiring controllers (accounts/quotes/policies/payments/
+cancel-refund) is the next repair step (see Limitations).
 
 Once running:
 
@@ -92,8 +93,8 @@ command was configured) — expect to fix failures on first run.
 
 ## Known limitations (honest list)
 
-- **No `go.mod` committed** (Go fragments only); `package.json` now exists, but the
-  generated NestJS graph doesn't compile/boot yet (see Boot status above).
+- **No `go.mod` committed** (Go fragments only). The NestJS app builds and boots (see
+  above), but no HTTP controllers are wired in `PoliciesModule` yet, so endpoints 404.
 - **`Makefile` Go targets are aspirational**: `go build`/`go run main.go` refer to a
   `main.go` that doesn't exist; the Go files are fragments from an earlier iteration.
 - **Duplicate implementations** (root vs `src/`, TypeScript vs Go) from successive runs;
