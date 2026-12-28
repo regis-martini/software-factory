@@ -43,22 +43,19 @@ The canonical entry point is the root NestJS app (`main.ts` + `app.module.ts`, p
 
 ```bash
 cd platform
-npm install        # see note below — package.json is not committed yet
+npm install
 npm run build
 npm run start      # or: ./start.sh
 ```
 
-> **Note:** no `package.json` is committed in this generated tree yet. Bootstrap it once:
->
-> ```bash
-> npm init -y
-> npm install @nestjs/common @nestjs/core @nestjs/platform-express reflect-metadata rxjs
-> npm install -D typescript ts-node @types/node vitest
-> ```
->
-> then add `"start": "ts-node main.ts"` (and optionally `build`/`test` scripts) to the
-> generated `package.json`. `start.sh` already assumes `npm install`, `npm run build`,
-> `npm run start:api` exist.
+`package.json`/`package-lock.json` are committed (NestJS 10 + Mongoose/TypeORM deps,
+Vitest for tests). **Boot status (honest):** `npm install` works, but the generated
+service graph is internally inconsistent across factory iterations — `npm run build`
+currently fails (missing `./products.service`, `./policies.schema`, `./quotes.schema`;
+method mismatches in `policies.service.ts`/`quotes.service.ts`), and `npm run start`
+(transpile-only) fails at runtime with `Cannot find module './products.service'`.
+Making the server actually boot needs a repair factory run against these files —
+see Limitations — not a dependency fix.
 
 Once running:
 
@@ -95,7 +92,8 @@ command was configured) — expect to fix failures on first run.
 
 ## Known limitations (honest list)
 
-- **No `package.json` or `go.mod` committed** — first-run bootstrap above is required.
+- **No `go.mod` committed** (Go fragments only); `package.json` now exists, but the
+  generated NestJS graph doesn't compile/boot yet (see Boot status above).
 - **`Makefile` Go targets are aspirational**: `go build`/`go run main.go` refer to a
   `main.go` that doesn't exist; the Go files are fragments from an earlier iteration.
 - **Duplicate implementations** (root vs `src/`, TypeScript vs Go) from successive runs;
